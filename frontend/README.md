@@ -35,6 +35,16 @@ Run `ng serve` for a dev server. Navigate to `http://localhost:4200/`. The app w
 
 Run `ng build` to build the project. The build artifacts will be stored in the `dist/` directory. Use the `-prod` flag for a production build.
 
+### Running the tests
+
+Run `npm test`. It runs every `*.spec.ts` file once in headless Chrome, then exits. Set `CHROME_BIN` if Chrome isn't found. To rerun the tests on every change, use `npm test -- --watch`.
+
+With only Docker installed, run this from the root of the repository. It installs Chromium and the dependencies inside a temporary container, and leaves your files alone:
+
+```bash
+docker run --rm -v "$PWD/frontend:/src:ro" -e CHROME_BIN=/usr/bin/chromium node:18-alpine sh -c "apk add --no-cache chromium && cp -r /src /app && cd /app && npm ci && npm test"
+```
+
 ## Functionality overview
 
 The example application is a social blogging site (i.e. a Medium.com clone) called "Conduit". It uses a custom API for all requests, including authentication. You can view a live demo over at https://angular.realworld.io

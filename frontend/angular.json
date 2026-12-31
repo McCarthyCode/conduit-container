@@ -101,6 +101,8 @@
           "options": {
             "polyfills": ["zone.js", "zone.js/testing"],
             "tsConfig": "tsconfig.spec.json",
+            "browsers": "ChromeHeadlessNoSandbox",
+            "watch": false,
             "assets": ["src/favicon.ico", "src/assets"],
             "styles": [
               "node_modules/@fontsource/source-sans-pro/300.css",
