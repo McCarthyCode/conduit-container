@@ -7,6 +7,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from .models import Article, Comment, Tag
+from .permissions import IsAuthorOrReadOnly
 from .renderers import ArticleJSONRenderer, CommentJSONRenderer
 from .serializers import ArticleSerializer, CommentSerializer, TagSerializer
 
@@ -18,7 +19,7 @@ class ArticleViewSet(mixins.CreateModelMixin,
 
     lookup_field = 'slug'
     queryset = Article.objects.select_related('author', 'author__user')
-    permission_classes = (IsAuthenticatedOrReadOnly,)
+    permission_classes = (IsAuthorOrReadOnly,)
     renderer_classes = (ArticleJSONRenderer,)
     serializer_class = ArticleSerializer
 
@@ -111,7 +112,9 @@ class ArticleViewSet(mixins.CreateModelMixin,
             serializer_instance = self.queryset.get(slug=slug)
         except Article.DoesNotExist:
             raise NotFound('An article with this slug does not exist.')
-            
+
+        self.check_object_permissions(request, serializer_instance)
+
         serializer_data = request.data.get('article', {})
 
         serializer = self.serializer_class(
@@ -124,6 +127,17 @@ class ArticleViewSet(mixins.CreateModelMixin,
         serializer.save()
 
         return Response(serializer.data, status=status.HTTP_200_OK)
+
+    def destroy(self, request, slug):
+        try:
+            article = self.queryset.get(slug=slug)
+        except Article.DoesNotExist:
+            raise NotFound('An article with this slug does not exist.')
+
+        self.check_object_permissions(request, article)
+        article.delete()
+
+        return Response(None, status=status.HTTP_204_NO_CONTENT)
 
 
 class CommentsListCreateAPIView(generics.ListCreateAPIView):
@@ -163,15 +177,18 @@ class CommentsListCreateAPIView(generics.ListCreateAPIView):
 
 class CommentsDestroyAPIView(generics.DestroyAPIView):
     lookup_url_kwarg = 'comment_pk'
-    permission_classes = (IsAuthenticatedOrReadOnly,)
+    permission_classes = (IsAuthorOrReadOnly,)
     queryset = Comment.objects.all()
 
     def destroy(self, request, article_slug=None, comment_pk=None):
         try:
-            comment = Comment.objects.get(pk=comment_pk)
+            comment = Comment.objects.get(
+                pk=comment_pk, article__slug=article_slug
+            )
         except Comment.DoesNotExist:
             raise NotFound('A comment with this ID does not exist.')
 
+        self.check_object_permissions(request, comment)
         comment.delete()
 
         return Response(None, status=status.HTTP_204_NO_CONTENT)
