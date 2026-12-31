@@ -1,10 +1,16 @@
 import { Component, DestroyRef, inject, OnInit } from "@angular/core";
-import { Router } from "@angular/router";
+import {
+  ActivatedRoute,
+  NavigationSkipped,
+  Router,
+  RouterLink,
+} from "@angular/router";
 import { TagsService } from "../../services/tags.service";
 import { ArticleListConfig } from "../../models/article-list-config.model";
 import { AsyncPipe, NgClass, NgForOf } from "@angular/common";
 import { ArticleListComponent } from "../../components/article-list.component";
-import { tap } from "rxjs/operators";
+import { combineLatest } from "rxjs";
+import { distinctUntilChanged, filter, startWith, tap } from "rxjs/operators";
 import { UserService } from "../../../../core/services/user.service";
 import { RxLet } from "@rx-angular/template/let";
 import { IfAuthenticatedDirective } from "../../../../shared/directives/if-authenticated.directive";
@@ -18,6 +24,7 @@ import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
     NgClass,
     ArticleListComponent,
     AsyncPipe,
+    RouterLink,
     RxLet,
     NgForOf,
     IfAuthenticatedDirective,
@@ -25,7 +32,6 @@ import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
   standalone: true,
 })
 export default class HomeComponent implements OnInit {
-  isAuthenticated = false;
   listConfig: ArticleListConfig = {
     type: "all",
     filters: {},
@@ -37,35 +43,41 @@ export default class HomeComponent implements OnInit {
   destroyRef = inject(DestroyRef);
 
   constructor(
+    private readonly route: ActivatedRoute,
     private readonly router: Router,
     private readonly userService: UserService,
   ) {}
 
   ngOnInit(): void {
-    this.userService.isAuthenticated
-      .pipe(
-        tap((isAuthenticated) => {
-          if (isAuthenticated) {
-            this.setListTo("feed");
-          } else {
-            this.setListTo("all");
-          }
-        }),
-        takeUntilDestroyed(this.destroyRef),
-      )
-      .subscribe(
-        (isAuthenticated: boolean) => (this.isAuthenticated = isAuthenticated),
-      );
+    // The router skips a link to the address that is already open. Following
+    // one still has to clear the tag and go back to the first page.
+    const sameAddress = this.router.events.pipe(
+      filter((event) => event instanceof NavigationSkipped),
+      startWith(null),
+    );
+
+    combineLatest([
+      this.route.queryParamMap,
+      this.userService.isAuthenticated.pipe(distinctUntilChanged()),
+      sameAddress,
+    ])
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(([params, isAuthenticated]) => {
+        const following = params.get("feed") === "following";
+
+        if (following && !isAuthenticated) {
+          // Replace the address, or Back would lead straight here again.
+          void this.router.navigate(["/login"], { replaceUrl: true });
+          return;
+        }
+
+        this.listConfig = { type: following ? "feed" : "all", filters: {} };
+      });
   }
 
-  setListTo(type: string = "", filters: Object = {}): void {
-    // If feed is requested but user is not authenticated, redirect to login
-    if (type === "feed" && !this.isAuthenticated) {
-      void this.router.navigate(["/login"]);
-      return;
-    }
-
-    // Otherwise, set the list object
-    this.listConfig = { type: type, filters: filters };
+  /** Tags have no address of their own, so they filter the Global Feed at /. */
+  async filterByTag(tag: string): Promise<void> {
+    await this.router.navigate(["/"]);
+    this.listConfig = { type: "all", filters: { tag } };
   }
 }
