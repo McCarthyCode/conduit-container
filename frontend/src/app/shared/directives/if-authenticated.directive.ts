@@ -29,13 +29,12 @@ export class IfAuthenticatedDirective<T> implements OnInit {
     this.userService.isAuthenticated
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((isAuthenticated: boolean) => {
-        const authRequired = isAuthenticated && this.condition;
-        const unauthRequired = !isAuthenticated && !this.condition;
+        const shouldShow = isAuthenticated === this.condition;
 
-        if ((authRequired || unauthRequired) && !this.hasView) {
+        if (shouldShow && !this.hasView) {
           this.viewContainer.createEmbeddedView(this.templateRef);
           this.hasView = true;
-        } else if (this.hasView) {
+        } else if (!shouldShow && this.hasView) {
           this.viewContainer.clear();
           this.hasView = false;
         }

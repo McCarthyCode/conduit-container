@@ -2,8 +2,13 @@ import { Injectable } from "@angular/core";
 import { Observable, BehaviorSubject } from "rxjs";
 import { JwtService } from "./jwt.service";
 import { map, distinctUntilChanged, tap, shareReplay } from "rxjs/operators";
-import { HttpClient } from "@angular/common/http";
+import {
+  HttpClient,
+  HttpContext,
+  HttpErrorResponse,
+} from "@angular/common/http";
 import { User } from "../models/user.model";
+import { FULL_ERROR } from "../interceptors/error.interceptor";
 import { Router } from "@angular/router";
 
 @Injectable({ providedIn: "root" })
@@ -49,10 +54,18 @@ export class UserService {
   }
 
   getCurrentUser(): Observable<{ user: User }> {
-    return this.http.get<{ user: User }>("/user/").pipe(
+    const context = new HttpContext().set(FULL_ERROR, true);
+
+    return this.http.get<{ user: User }>("/user/", { context }).pipe(
       tap({
         next: ({ user }) => this.setAuth(user),
-        error: () => this.purgeAuth(),
+        error: (err: HttpErrorResponse) => {
+          // Keep the token after a temporary failure, so that a refresh signs
+          // the user back in.
+          if (err.status === 401) {
+            this.purgeAuth();
+          }
+        },
       }),
       shareReplay(1)
     );
