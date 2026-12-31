@@ -9,6 +9,8 @@ from .exceptions import InvalidCredentials
 
 User = get_user_model()
 
+MIN_PASSWORD_LENGTH = 8
+
 
 class NormalizedEmailField(serializers.EmailField):
     """
@@ -29,7 +31,9 @@ class UserModelSerializer(SpecErrorMessagesMixin, serializers.ModelSerializer):
 
 
 class RegistrationSerializer(UserModelSerializer):
-    password = serializers.CharField(write_only=True)
+    password = serializers.CharField(
+        write_only=True, min_length=MIN_PASSWORD_LENGTH
+    )
 
     class Meta:
         model = User
@@ -62,7 +66,9 @@ class UserSerializer(UserModelSerializer):
     # The frontend saves the token from every response that carries the
     # signed-in user, so it has to be here too.
     token = serializers.CharField(read_only=True)
-    password = serializers.CharField(write_only=True, required=False)
+    password = serializers.CharField(
+        write_only=True, required=False, min_length=MIN_PASSWORD_LENGTH
+    )
     bio = serializers.CharField(
         source='profile.bio', required=False, allow_blank=True, allow_null=True
     )
