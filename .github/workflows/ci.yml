@@ -65,12 +65,10 @@ jobs:
                 .github/workflows/ci.yml|.gitattributes)
                   build=true
                   reason="this PR changes $file" ;;
+                "$IMAGE"/*.md) ;;
                 "$IMAGE"/*)
-                  # A symbolic link isn't Markdown, whatever its name.
-                  if [[ $file != *.md || -L $file ]]; then
-                    build=true
-                    reason="this PR changes files in $IMAGE/"
-                  fi ;;
+                  build=true
+                  reason="this PR changes files in $IMAGE/" ;;
               esac
             done <"$changed"
           fi
