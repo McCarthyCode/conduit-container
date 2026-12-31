@@ -17,3 +17,6 @@ __pycache__/
 # Editor folders
 .vscode/
 .idea/
+
+# Documentation
+**/*.md
