@@ -9,6 +9,7 @@ import {
 import { ActivatedRoute, Router } from "@angular/router";
 import { combineLatest } from "rxjs";
 import { Errors } from "../../../../core/models/errors.model";
+import { Article } from "../../models/article.model";
 import { ArticlesService } from "../../services/articles.service";
 import { UserService } from "../../../../core/services/user.service";
 import { ListErrorsComponent } from "../../../../shared/components/list-errors.component";
@@ -27,6 +28,8 @@ interface ArticleForm {
   standalone: true,
 })
 export default class EditorComponent implements OnInit {
+  // The article being edited, or undefined for a new one.
+  slug?: string;
   tagList: string[] = [];
   articleForm: UntypedFormGroup = new FormGroup<ArticleForm>({
     title: new FormControl("", { nonNullable: true }),
@@ -47,9 +50,11 @@ export default class EditorComponent implements OnInit {
   ) {}
 
   ngOnInit() {
-    if (this.route.snapshot.params["slug"]) {
+    this.slug = this.route.snapshot.params["slug"];
+
+    if (this.slug) {
       combineLatest([
-        this.articleService.get(this.route.snapshot.params["slug"]),
+        this.articleService.get(this.slug),
         this.userService.getCurrentUser(),
       ])
         .pipe(takeUntilDestroyed(this.destroyRef))
@@ -85,12 +90,16 @@ export default class EditorComponent implements OnInit {
     // update any single tag
     this.addTag();
 
+    const article: Partial<Article> = {
+      ...this.articleForm.value,
+      tagList: this.tagList,
+    };
+
     // post the changes
-    this.articleService
-      .create({
-        ...this.articleForm.value,
-        tagList: this.tagList,
-      })
+    (this.slug
+      ? this.articleService.update({ ...article, slug: this.slug })
+      : this.articleService.create(article)
+    )
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (article) => this.router.navigate(["/article/", article.slug]),
