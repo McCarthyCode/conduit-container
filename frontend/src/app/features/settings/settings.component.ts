@@ -1,16 +1,12 @@
 import { Component, DestroyRef, inject, OnInit } from "@angular/core";
-import {
-  FormControl,
-  FormGroup,
-  ReactiveFormsModule,
-  Validators,
-} from "@angular/forms";
+import { FormControl, FormGroup, ReactiveFormsModule } from "@angular/forms";
 import { Router } from "@angular/router";
 import { User } from "../../core/models/user.model";
 import { UserService } from "../../core/services/user.service";
 import { ListErrorsComponent } from "../../shared/components/list-errors.component";
 import { Errors } from "../../core/models/errors.model";
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
+import { take } from "rxjs/operators";
 
 interface SettingsForm {
   image: FormControl<string | null>;
@@ -33,10 +29,7 @@ export default class SettingsComponent implements OnInit {
     username: new FormControl("", { nonNullable: true }),
     bio: new FormControl("", { nonNullable: true }),
     email: new FormControl("", { nonNullable: true }),
-    password: new FormControl("", {
-      validators: [Validators.required],
-      nonNullable: true,
-    }),
+    password: new FormControl("", { nonNullable: true }),
   });
   errors: Errors | null = null;
   isSubmitting = false;
@@ -48,9 +41,15 @@ export default class SettingsComponent implements OnInit {
   ) {}
 
   ngOnInit(): void {
-    this.settingsForm.patchValue(
-      this.userService.getCurrentUser() as Partial<User>,
-    );
+    this.userService.currentUser.pipe(take(1)).subscribe((user) => {
+      // The API can leave out the bio and image.
+      this.settingsForm.patchValue({
+        image: user?.image ?? "",
+        username: user?.username ?? "",
+        bio: user?.bio ?? "",
+        email: user?.email ?? "",
+      });
+    });
   }
 
   logout(): void {
@@ -61,7 +60,7 @@ export default class SettingsComponent implements OnInit {
     this.isSubmitting = true;
 
     this.userService
-      .update(this.settingsForm.value)
+      .update(this.changedValues())
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: ({ user }) =>
@@ -71,5 +70,19 @@ export default class SettingsComponent implements OnInit {
           this.isSubmitting = false;
         },
       });
+  }
+
+  /**
+   * The fields the user edited, so that saving never overwrites a detail the
+   * form couldn't show. An empty password means it stays the same.
+   */
+  private changedValues(): Partial<User> {
+    return Object.fromEntries(
+      Object.entries(this.settingsForm.controls)
+        .filter(([name, { dirty, value }]) =>
+          name === "password" ? value !== "" : dirty,
+        )
+        .map(([name, { value }]) => [name, value]),
+    );
   }
 }

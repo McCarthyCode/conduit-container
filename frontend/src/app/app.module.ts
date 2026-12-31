@@ -7,14 +7,18 @@ import { FooterComponent } from "./core/layout/footer.component";
 import { HeaderComponent } from "./core/layout/header.component";
 import { JwtService } from "./core/services/jwt.service";
 import { UserService } from "./core/services/user.service";
-import { EMPTY } from "rxjs";
+import { catchError, EMPTY } from "rxjs";
 import { HTTP_INTERCEPTORS, HttpClientModule } from "@angular/common/http";
 import { TokenInterceptor } from "./core/interceptors/token.interceptor";
 import { ErrorInterceptor } from "./core/interceptors/error.interceptor";
 import { ApiInterceptor } from "./core/interceptors/api.interceptor";
 
 export function initAuth(jwtService: JwtService, userService: UserService) {
-  return () => (jwtService.getToken() ? userService.getCurrentUser() : EMPTY);
+  return () =>
+    jwtService.getToken()
+      ? // An error here would stop Angular from starting the app.
+        userService.getCurrentUser().pipe(catchError(() => EMPTY))
+      : EMPTY;
 }
 
 @NgModule({
