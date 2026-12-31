@@ -15,9 +15,9 @@ class RegistrationAPIView(APIView):
         user_data = request.data.get("user", {})
         serializer = self.serializer_class(data=user_data)
         serializer.is_valid(raise_exception=True)
-        serializer.save()
+        user = serializer.save()
         return Response(
-            {"user": serializer.data},
+            {"user": UserSerializer(user).data},
             status=status.HTTP_201_CREATED
         )
 
@@ -33,7 +33,7 @@ class LoginAPIView(APIView):
         serializer = self.serializer_class(data=user_data)
         serializer.is_valid(raise_exception=True)
         return Response(
-            {"user": serializer.validated_data},
+            {"user": UserSerializer(serializer.validated_data["user"]).data},
             status=status.HTTP_200_OK
         )
 

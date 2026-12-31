@@ -6,10 +6,16 @@ from rest_framework.permissions import (
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from conduit.apps.core.pagination import ArticlePagination
+
+from .exceptions import ArticleNotFound
 from .models import Article, Comment, Tag
 from .permissions import IsAuthorOrReadOnly
 from .renderers import ArticleJSONRenderer, CommentJSONRenderer
-from .serializers import ArticleSerializer, CommentSerializer, TagSerializer
+from .serializers import (
+    ArticlePreviewSerializer, ArticleSerializer, CommentSerializer,
+    TagSerializer
+)
 
 
 class ArticleViewSet(mixins.CreateModelMixin, 
@@ -21,10 +27,19 @@ class ArticleViewSet(mixins.CreateModelMixin,
     queryset = Article.objects.select_related('author', 'author__user')
     permission_classes = (IsAuthorOrReadOnly,)
     renderer_classes = (ArticleJSONRenderer,)
+    pagination_class = ArticlePagination
     serializer_class = ArticleSerializer
 
+    def get_serializer_class(self):
+        if self.action == 'list':
+            return ArticlePreviewSerializer
+
+        return self.serializer_class
+
     def get_queryset(self):
-        queryset = self.queryset
+        # The parent returns a fresh copy. `self.queryset` belongs to the
+        # class, so once read it would answer every later request too.
+        queryset = super().get_queryset()
 
         author = self.request.query_params.get('author', None)
         if author is not None:
@@ -57,45 +72,13 @@ class ArticleViewSet(mixins.CreateModelMixin,
 
         return Response(serializer.data, status=status.HTTP_201_CREATED)
 
-#    def list(self, request):
-#        serializer_context = {'request': request}
-#        page = self.paginate_queryset(self.get_queryset())
-#
-#        serializer = self.serializer_class(
-#            page,
-#            context=serializer_context,
-#            many=True
-#        )
-#
-#        return self.get_paginated_response(serializer.data)
-
-    def list(self, request):
-        queryset = self.get_queryset()
-        page = self.paginate_queryset(queryset)
-
-        if page is not None:
-            serializer = self.get_serializer(
-                page,
-                many=True,
-                context={'request': request}
-            )
-            return self.get_paginated_response(serializer.data)
-
-        serializer = self.get_serializer(
-            queryset,
-            many=True,
-            context={'request': request}
-        )
-        return Response(serializer.data)
-
-
     def retrieve(self, request, slug):
         serializer_context = {'request': request}
 
         try:
             serializer_instance = self.queryset.get(slug=slug)
         except Article.DoesNotExist:
-            raise NotFound('An article with this slug does not exist.')
+            raise NotFound()
 
         serializer = self.serializer_class(
             serializer_instance,
@@ -111,7 +94,7 @@ class ArticleViewSet(mixins.CreateModelMixin,
         try:
             serializer_instance = self.queryset.get(slug=slug)
         except Article.DoesNotExist:
-            raise NotFound('An article with this slug does not exist.')
+            raise NotFound()
 
         self.check_object_permissions(request, serializer_instance)
 
@@ -132,7 +115,7 @@ class ArticleViewSet(mixins.CreateModelMixin,
         try:
             article = self.queryset.get(slug=slug)
         except Article.DoesNotExist:
-            raise NotFound('An article with this slug does not exist.')
+            raise NotFound()
 
         self.check_object_permissions(request, article)
         article.delete()
@@ -166,7 +149,7 @@ class CommentsListCreateAPIView(generics.ListCreateAPIView):
         try:
             context['article'] = Article.objects.get(slug=article_slug)
         except Article.DoesNotExist:
-            raise NotFound('An article with this slug does not exist.')
+            raise ArticleNotFound()
 
         serializer = self.serializer_class(data=data, context=context)
         serializer.is_valid(raise_exception=True)
@@ -186,7 +169,9 @@ class CommentsDestroyAPIView(generics.DestroyAPIView):
                 pk=comment_pk, article__slug=article_slug
             )
         except Comment.DoesNotExist:
-            raise NotFound('A comment with this ID does not exist.')
+            if not Article.objects.filter(slug=article_slug).exists():
+                raise ArticleNotFound()
+            raise NotFound()
 
         self.check_object_permissions(request, comment)
         comment.delete()
@@ -196,6 +181,7 @@ class CommentsDestroyAPIView(generics.DestroyAPIView):
 
 class ArticlesFavoriteAPIView(APIView):
     permission_classes = (IsAuthenticated,)
+    queryset = Article.objects.all()
     renderer_classes = (ArticleJSONRenderer,)
     serializer_class = ArticleSerializer
 
@@ -206,7 +192,7 @@ class ArticlesFavoriteAPIView(APIView):
         try:
             article = Article.objects.get(slug=article_slug)
         except Article.DoesNotExist:
-            raise NotFound('An article with this slug was not found.')
+            raise NotFound()
 
         profile.unfavorite(article)
 
@@ -221,13 +207,13 @@ class ArticlesFavoriteAPIView(APIView):
         try:
             article = Article.objects.get(slug=article_slug)
         except Article.DoesNotExist:
-            raise NotFound('An article with this slug was not found.')
+            raise NotFound()
 
         profile.favorite(article)
 
         serializer = self.serializer_class(article, context=serializer_context)
 
-        return Response(serializer.data, status=status.HTTP_201_CREATED)
+        return Response(serializer.data, status=status.HTTP_200_OK)
 
 
 class TagListAPIView(generics.ListAPIView):
@@ -249,20 +235,10 @@ class ArticlesFeedAPIView(generics.ListAPIView):
     permission_classes = (IsAuthenticated,)
     queryset = Article.objects.all()
     renderer_classes = (ArticleJSONRenderer,)
-    serializer_class = ArticleSerializer
+    pagination_class = ArticlePagination
+    serializer_class = ArticlePreviewSerializer
 
     def get_queryset(self):
         return Article.objects.filter(
             author__in=self.request.user.profile.follows.all()
         )
-
-    def list(self, request):
-        queryset = self.get_queryset()
-        page = self.paginate_queryset(queryset)
-
-        serializer_context = {'request': request}
-        serializer = self.serializer_class(
-            page, context=serializer_context, many=True
-        )
-
-        return self.get_paginated_response(serializer.data)

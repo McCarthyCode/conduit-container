@@ -5,7 +5,7 @@ from .models import Profile
 
 class ProfileSerializer(serializers.ModelSerializer):
     username = serializers.CharField(source='user.username')
-    bio = serializers.CharField(allow_blank=True, required=False)
+    bio = serializers.SerializerMethodField()
     image = serializers.SerializerMethodField()
     following = serializers.SerializerMethodField()
 
@@ -13,6 +13,9 @@ class ProfileSerializer(serializers.ModelSerializer):
         model = Profile
         fields = ('username', 'bio', 'image', 'following',)
         read_only_fields = ('username',)
+
+    def get_bio(self, obj):
+        return obj.bio or None
 
     def get_image(self, obj):
         return obj.image or None

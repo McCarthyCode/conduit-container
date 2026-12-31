@@ -22,7 +22,7 @@ class ProfileRetrieveAPIView(RetrieveAPIView):
         try:
             profile = self.queryset.get(user__username=username)
         except Profile.DoesNotExist:
-            raise NotFound('A profile with this username does not exist.')
+            raise NotFound()
 
         serializer = self.serializer_class(profile, context={
             'request': request
@@ -33,6 +33,7 @@ class ProfileRetrieveAPIView(RetrieveAPIView):
 
 class ProfileFollowAPIView(APIView):
     permission_classes = (IsAuthenticated,)
+    queryset = Profile.objects.all()
     renderer_classes = (ProfileJSONRenderer,)
     serializer_class = ProfileSerializer
 
@@ -42,7 +43,7 @@ class ProfileFollowAPIView(APIView):
         try:
             followee = Profile.objects.get(user__username=username)
         except Profile.DoesNotExist:
-            raise NotFound('A profile with this username was not found.')
+            raise NotFound()
 
         follower.unfollow(followee)
 
@@ -58,7 +59,7 @@ class ProfileFollowAPIView(APIView):
         try:
             followee = Profile.objects.get(user__username=username)
         except Profile.DoesNotExist:
-            raise NotFound('A profile with this username was not found.')
+            raise NotFound()
 
         if follower.pk is followee.pk:
             raise serializers.ValidationError('You can not follow yourself.')
@@ -69,4 +70,4 @@ class ProfileFollowAPIView(APIView):
             'request': request
         })
 
-        return Response(serializer.data, status=status.HTTP_201_CREATED)
+        return Response(serializer.data, status=status.HTTP_200_OK)

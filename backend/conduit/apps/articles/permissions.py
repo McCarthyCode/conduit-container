@@ -10,8 +10,6 @@ class IsAuthorOrReadOnly(permissions.IsAuthenticatedOrReadOnly):
     loads its object another way must call `check_object_permissions()`.
     """
 
-    message = 'Only the author can do this.'
-
     def has_object_permission(self, request, view, obj):
         if request.method in permissions.SAFE_METHODS:
             return True
