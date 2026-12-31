@@ -126,6 +126,7 @@ class ArticleRequestTests(APITestCase):
                 )
 
     def test_update(self):
+        self.client.force_authenticate(user=self.author)
         response = self.client.put(
             '/api/articles/a-slug', {'article': {'title': 'Changed'}},
             format='json'
