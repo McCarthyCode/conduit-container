@@ -1,4 +1,4 @@
-from django.db import models
+from django.db import models, transaction
 
 from conduit.apps.core.models import TimestampedModel
 
@@ -25,6 +25,24 @@ class Article(TimestampedModel):
         'articles.Tag',
         related_name='articles'
     )
+
+    @property
+    def ordered_tags(self):
+        """The tags in the order they were given to `set_tags`."""
+        rows = self.tags.through.objects.filter(article=self)
+
+        return [row.tag for row in rows.select_related('tag').order_by('id')]
+
+    def set_tags(self, tags):
+        """Replace the tags. A repeated tag keeps its first position."""
+        # The ids of the article's tag rows hold the order. `tags.set()` keeps
+        # the rows that already exist, and adding several tags in one call
+        # loses their order.
+        with transaction.atomic():
+            self.tags.clear()
+
+            for tag in tags:
+                self.tags.add(tag)
 
     def __str__(self):
         return self.title

@@ -1,3 +1,4 @@
+from django.db import transaction
 from rest_framework import serializers
 
 from conduit.apps.core.serializers import SpecErrorMessagesMixin
@@ -18,7 +19,9 @@ class ArticleSerializer(SpecErrorMessagesMixin, serializers.ModelSerializer):
         method_name='get_favorites_count'
     )
 
-    tagList = TagRelatedField(many=True, required=False, source='tags')
+    tagList = TagRelatedField(
+        many=True, required=False, source='ordered_tags'
+    )
 
     # Django REST Framework makes it possible to create a read-only field that
     # gets it's value by calling a function. In this case, the client expects
@@ -46,12 +49,23 @@ class ArticleSerializer(SpecErrorMessagesMixin, serializers.ModelSerializer):
     def create(self, validated_data):
         author = self.context.get('author', None)
 
-        tags = validated_data.pop('tags', [])
+        tags = validated_data.pop('ordered_tags', [])
 
         article = Article.objects.create(author=author, **validated_data)
+        article.set_tags(tags)
 
-        for tag in tags:
-            article.tags.add(tag)
+        return article
+
+    def update(self, instance, validated_data):
+        tags = validated_data.pop('ordered_tags', None)
+
+        # Saving the article first locks its row, so two updates at the same
+        # time can't mix their tags.
+        with transaction.atomic():
+            article = super().update(instance, validated_data)
+
+            if tags is not None:
+                article.set_tags(tags)
 
         return article
 
