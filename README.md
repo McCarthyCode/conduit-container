@@ -1,5 +1,14 @@
 # Conduit – Dockerized RealWorld Application
 
+[![CI](https://img.shields.io/github/actions/workflow/status/McCarthyCode/conduit-container/ci.yml?label=CI)](https://github.com/McCarthyCode/conduit-container/actions/workflows/ci.yml)
+[![release](https://img.shields.io/github/actions/workflow/status/McCarthyCode/conduit-container/release.yml?branch=main&label=release)](https://github.com/McCarthyCode/conduit-container/actions/workflows/release.yml)
+[![latest](https://img.shields.io/github/v/release/McCarthyCode/conduit-container?sort=semver&label=latest)](https://github.com/McCarthyCode/conduit-container/releases/latest)
+[![license](https://img.shields.io/badge/license-MIT-blue)](#11-license)
+[![platforms](https://img.shields.io/badge/platforms-linux%2Famd64%20%7C%20linux%2Farm64-lightgrey?logo=docker&logoColor=white)](#10-releases)
+[![python](https://img.shields.io/badge/python-3.7-blue?logo=python&logoColor=white)](backend/Dockerfile)
+[![django](https://img.shields.io/badge/django-1.10-092E20?logo=django&logoColor=white)](backend/requirements.txt)
+[![angular](https://img.shields.io/badge/angular-17-DD0031?logo=angular&logoColor=white)](frontend/package.json)
+
 > **Note:** This is [McCarthyCode](https://github.com/McCarthyCode)'s fork of [behrouzRajaei/conduit-container](https://github.com/behrouzRajaei/conduit-container).
 
 A fully dockerized implementation of the RealWorld / Conduit application using Django (REST Framework) for the backend and Angular for the frontend. The project follows a modular architecture and is designed to be deployed easily using Docker, Docker Compose, and automatic GitHub Actions deployment.
