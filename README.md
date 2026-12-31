@@ -16,7 +16,8 @@ A fully dockerized implementation of the RealWorld / Conduit application using D
 7. [API Endpoints](#7-api-endpoints)
 8. [Contributing](#8-contributing)
 9. [Automatic Deployment](#9-Automatic-Deployment)
-10. [License](#10-license)
+10. [Releases](#10-releases)
+11. [License](#11-license)
 ---
 
 ## 1. Features
@@ -59,12 +60,21 @@ Before starting the project, Create a .env from the example file:
 cp .env.example .env
 ```
 
-Adjust the values inside .env according to your environment.
+Adjust the values inside .env according to your environment. `VERSION` picks the [release](#10-releases) to run, without the leading `v`: for release `v0.1.0`, set `VERSION=0.1.0`.
 
-- Build and start all services:
+- Pull the container images of that release and start all services:
 
 ```bash
-docker-compose build
+docker-compose pull
+docker-compose up -d
+```
+
+To run your own changes instead, build both images locally with the tag that `VERSION` names, and skip the pull:
+
+```bash
+docker build -t ghcr.io/mccarthycode/conduit-backend:dev ./backend
+docker build -t ghcr.io/mccarthycode/conduit-frontend:dev ./frontend
+# with VERSION=dev in .env
 docker-compose up -d
 ```
 
@@ -205,7 +215,37 @@ This project includes a GitHub Actions workflow (.github/workflows/deploy.yml) t
 Only the necessary files for deployment are used, keeping the process clean and reproducible.
 ---
 
-## 10. License
+## 10. Releases
+
+Each merge to `main` publishes a [GitHub Release](https://github.com/McCarthyCode/conduit-container/releases) with a [semantic version](https://semver.org/), plus matching backend and frontend container images on GHCR (.github/workflows/release.yml). The [Packages](https://github.com/users/McCarthyCode/packages?repo_name=conduit-container) section of the repository page lists both images:
+
+- `ghcr.io/mccarthycode/conduit-backend`
+- `ghcr.io/mccarthycode/conduit-frontend`
+
+Both are built for `linux/amd64` and `linux/arm64`. Release `v0.1.0` has these image tags:
+
+| Image tag | Points to |
+| --- | --- |
+| `0.1.0` | That release |
+| `0.1` | The newest `0.1.x` release |
+| `latest` | The newest release |
+
+Every Pull Request to `main` needs exactly one release label, which decides the next version:
+
+| Label | Use it for | Effect |
+| --- | --- | --- |
+| `release:major` | Changes that break existing setups | `v1.4.2` → `v2.0.0` |
+| `release:minor` | New features | `v1.4.2` → `v1.5.0` |
+| `release:patch` | Fixes | `v1.4.2` → `v1.4.3` |
+| `release:none` | Changes that need no release, such as docs | no release |
+
+The highest label among the Pull Requests merged since the last release wins. If they are all `release:none`, nothing is published, and those changes go out with the next release.
+
+The deployment workflow in [section 9](#9-Automatic-Deployment) is separate: it tags its images with a short commit SHA and never moves `latest`.
+
+---
+
+## 11. License
 
 This project is licensed under the MIT License.
 
