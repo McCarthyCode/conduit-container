@@ -1,6 +1,9 @@
 #!/bin/sh
 set -e
 
+# Stop here, with a clear message, if DJANGO_SECRET_KEY isn't set to a private key
+python -m conduit.secret_key
+
 # Default database host and port
 DB_HOST=${DB_HOST:-db}
 DB_PORT=${DB_PORT:-5432}

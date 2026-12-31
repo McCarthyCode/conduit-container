@@ -69,7 +69,15 @@ Before starting the project, Create a .env from the example file:
 cp .env.example .env
 ```
 
-Adjust the values inside .env according to your environment. `VERSION` picks the [release](#10-releases) to run, without the leading `v`: for release `v0.1.0`, set `VERSION=0.1.0`.
+The backend needs its own private key and doesn't start without one. Generate a key:
+
+```bash
+docker run --rm python:3.7-alpine python -c "import secrets; print(secrets.token_hex(32))"
+```
+
+Put the result in `.env` as `DJANGO_SECRET_KEY`. Use a different key for each installation, and keep it out of version control. Your own value works too if it's random and has at least 32 characters; avoid `$`, `#` and quotes, which have a special meaning in `.env`.
+
+Adjust the other values inside .env according to your environment. `VERSION` picks the [release](#10-releases) to run, without the leading `v`: for release `v0.1.0`, set `VERSION=0.1.0`.
 
 - Pull the container images of that release and start all services:
 
@@ -156,6 +164,9 @@ Entrypoint command:
 #!/bin/sh
 set -e
 
+# Stop if DJANGO_SECRET_KEY isn't set to a private key
+python -m conduit.secret_key
+
 # Run migrations
 python manage.py migrate --noinput
 
@@ -220,6 +231,8 @@ This project includes a GitHub Actions workflow (.github/workflows/deploy.yml) t
 3. *Deploy on VM*: Only docker-compose.yml (and optionally .env) is needed on the virtual machine.
 4. *Start latest image*: The workflow ensures that the latest image is pulled and running.
 5. *Clean up*: Previous containers are removed automatically to prevent conflicts.
+
+The workflow writes `.env` from the repository's Actions secrets. Set the `DJANGO_SECRET_KEY` secret to [a private key](#3-installation) first, or the backend won't start.
 
 Only the necessary files for deployment are used, keeping the process clean and reproducible.
 ---
