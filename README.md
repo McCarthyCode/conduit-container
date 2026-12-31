@@ -79,6 +79,8 @@ Put the result in `.env` as `DJANGO_SECRET_KEY`. Use a different key for each in
 
 Adjust the other values inside .env according to your environment. `VERSION` picks the [release](#10-releases) to run, without the leading `v`: for release `v0.1.0`, set `VERSION=0.1.0`.
 
+Each container gets only the settings that `docker-compose.yaml` lists for it under `environment`. To pass another one from `.env`, add its name to that service in a `docker-compose.override.yml`. A variable of the same name in the shell that runs Compose takes precedence over `.env`.
+
 - Pull the container images of that release and start all services:
 
 ```bash

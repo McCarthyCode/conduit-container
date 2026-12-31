@@ -2,8 +2,21 @@ services:
   backend:
     image: ghcr.io/mccarthycode/conduit-backend:${VERSION}
     container_name: conduit-backend
-    env_file:
-      - .env
+    environment:
+      # Only the names: the values come from .env. A name that isn't in .env stays
+      # unset in the container.
+      - DJANGO_SECRET_KEY
+      - DJANGO_DEBUG
+      - DJANGO_ALLOWED_HOSTS
+      - DJANGO_SUPERUSER_PASSWORD
+      - POSTGRES_DB
+      - POSTGRES_USER
+      - POSTGRES_PASSWORD
+      - DB_HOST
+      - DB_PORT
+      - GUNICORN_CMD_ARGS
+      - WEB_CONCURRENCY
+      - FORWARDED_ALLOW_IPS
     ports:
       - "8000:8000"
     depends_on:
@@ -12,8 +25,6 @@ services:
   frontend:
     image: ghcr.io/mccarthycode/conduit-frontend:${VERSION}
     container_name: conduit-frontend
-    env_file:
-      - .env
     ports:
       - "8282:80"
     depends_on:
@@ -22,8 +33,13 @@ services:
   db:
     image: postgres:9.6
     container_name: conduit-db
-    env_file:
-      - .env
+    environment:
+      - POSTGRES_DB
+      - POSTGRES_USER
+      - POSTGRES_PASSWORD
+      - POSTGRES_INITDB_ARGS
+      - POSTGRES_INITDB_XLOGDIR
+      - POSTGRES_HOST_AUTH_METHOD
     volumes:
       - db_data:/var/lib/postgresql/data
 
