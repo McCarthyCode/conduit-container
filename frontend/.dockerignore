@@ -16,3 +16,6 @@ dist/
 # Editor folders
 .vscode/
 .idea/
+
+# Documentation
+**/*.md
