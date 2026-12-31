@@ -30,14 +30,14 @@ describe("Sign-in at startup", () => {
   afterEach(() => localStorage.clear());
 
   it("starts signed out without a saved token", async () => {
-    start().expectNone("/api/user/");
+    start().expectNone("/api/user");
 
     await expectAsync(started()).toBeResolved();
     expect(await isAuthenticated()).toBeFalse();
   });
 
   it("signs the user in with the saved token", async () => {
-    const req = start("saved").expectOne("/api/user/");
+    const req = start("saved").expectOne("/api/user");
     expect(req.request.headers.get("Authorization")).toBe("Token saved");
     req.flush({ user });
 
@@ -47,7 +47,7 @@ describe("Sign-in at startup", () => {
 
   it("still starts when loading the user fails", async () => {
     start("saved")
-      .expectOne("/api/user/")
+      .expectOne("/api/user")
       .flush("", { status: 502, statusText: "Bad Gateway" });
 
     await expectAsync(started()).toBeResolved();

@@ -64,7 +64,7 @@ describe("UserService", () => {
     const credentials = { email: ann.email, password: "secret" };
     service.login(credentials).subscribe();
 
-    const req = http.expectOne("/users/login/");
+    const req = http.expectOne("/users/login");
     expect(req.request.method).toBe("POST");
     expect(req.request.body).toEqual({ user: credentials });
     req.flush({ user: ann });
@@ -78,7 +78,7 @@ describe("UserService", () => {
       .login({ email: ann.email, password: "wrong" })
       .subscribe({ error: onError });
     http
-      .expectOne("/users/login/")
+      .expectOne("/users/login")
       .flush({ errors: {} }, { status: 401, statusText: "Unauthorized" });
 
     expect(onError).toHaveBeenCalled();
@@ -90,7 +90,7 @@ describe("UserService", () => {
     const details = { username: "ann", email: ann.email, password: "secret" };
     service.register(details).subscribe();
 
-    const req = http.expectOne("/users/");
+    const req = http.expectOne("/users");
     expect(req.request.method).toBe("POST");
     expect(req.request.body).toEqual({ user: details });
     req.flush({ user: ann });
@@ -100,7 +100,7 @@ describe("UserService", () => {
 
   it("signs the user in when the current user loads", () => {
     service.getCurrentUser().subscribe();
-    http.expectOne("/user/").flush({ user: ann });
+    http.expectOne("/user").flush({ user: ann });
 
     expectSignedIn(ann);
   });
@@ -109,7 +109,7 @@ describe("UserService", () => {
     service.setAuth(ann);
     service.getCurrentUser().subscribe({ error: () => {} });
     http
-      .expectOne("/user/")
+      .expectOne("/user")
       .flush({ errors: {} }, { status: 401, statusText: "Unauthorized" });
 
     expectSignedOut();
@@ -121,12 +121,12 @@ describe("UserService", () => {
 
     service.getCurrentUser().subscribe({ error: () => {} });
     http
-      .expectOne("/user/")
+      .expectOne("/user")
       .flush("", { status: 502, statusText: "Bad Gateway" });
     expect(savedToken()).toBe(ann.token);
 
     service.getCurrentUser().subscribe({ error: () => {} });
-    http.expectOne("/user/").error(new ProgressEvent("error"));
+    http.expectOne("/user").error(new ProgressEvent("error"));
     expect(savedToken()).toBe(ann.token);
   });
 
@@ -135,7 +135,7 @@ describe("UserService", () => {
     service.getCurrentUser().subscribe({ error: () => {} });
     localStorage.setItem("jwtToken", "newer-token");
     http
-      .expectOne("/user/")
+      .expectOne("/user")
       .flush({ errors: {} }, { status: 401, statusText: "Unauthorized" });
 
     expect(savedToken()).toBe("newer-token");
@@ -146,7 +146,7 @@ describe("UserService", () => {
     const updated = { ...ann, bio: "Hi", token: "new-token" };
     service.update({ bio: "Hi" }).subscribe();
 
-    const req = http.expectOne("/user/");
+    const req = http.expectOne("/user");
     expect(req.request.method).toBe("PUT");
     expect(req.request.body).toEqual({ user: { bio: "Hi" } });
     req.flush({ user: updated });

@@ -29,7 +29,7 @@ export class UserService {
   login(credentials: { email: string; password: string }) {
     return this.http
       .post<{ user: User }>(
-        "/users/login/",
+        "/users/login",
         { user: credentials }
       )
       .pipe(tap(({ user }) => this.setAuth(user)));
@@ -42,7 +42,7 @@ export class UserService {
   }): Observable<{ user: User }> {
     return this.http
       .post<{ user: User }>(
-        "/users/",
+        "/users",
         { user: credentials }
       )
       .pipe(tap(({ user }) => this.setAuth(user)));
@@ -57,7 +57,7 @@ export class UserService {
     const context = new HttpContext().set(FULL_ERROR, true);
     const token = this.jwtService.getToken();
 
-    return this.http.get<{ user: User }>("/user/", { context }).pipe(
+    return this.http.get<{ user: User }>("/user", { context }).pipe(
       tap({
         next: ({ user }) => this.setAuth(user),
         error: (err: HttpErrorResponse) => {
@@ -73,7 +73,7 @@ export class UserService {
   }
 
   update(user: Partial<User>): Observable<{ user: User }> {
-    return this.http.put<{ user: User }>("/user/", { user }).pipe(
+    return this.http.put<{ user: User }>("/user", { user }).pipe(
       // The token changes with the password, so save the new one.
       tap(({ user }) => this.setAuth(user))
     );

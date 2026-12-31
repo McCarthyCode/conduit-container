@@ -34,10 +34,10 @@ describe("HTTP interceptors", () => {
 
   describe("ApiInterceptor", () => {
     it("sends relative URLs to the API", () => {
-      client.get("/tags/").subscribe();
+      client.get("/tags").subscribe();
 
       const { request } = http.expectOne(() => true);
-      expect(request.url).toBe("/api/tags/");
+      expect(request.url).toBe("/api/tags");
     });
 
     it("leaves absolute URLs alone", () => {
@@ -51,16 +51,16 @@ describe("HTTP interceptors", () => {
   describe("TokenInterceptor", () => {
     it("sends the saved token", () => {
       localStorage.setItem("jwtToken", "ann-token");
-      client.get("/tags/").subscribe();
+      client.get("/tags").subscribe();
 
-      const { request } = http.expectOne("/api/tags/");
+      const { request } = http.expectOne("/api/tags");
       expect(request.headers.get("Authorization")).toBe("Token ann-token");
     });
 
     it("sends no Authorization header without a token", () => {
-      client.get("/tags/").subscribe();
+      client.get("/tags").subscribe();
 
-      const { request } = http.expectOne("/api/tags/");
+      const { request } = http.expectOne("/api/tags");
       expect(request.headers.has("Authorization")).toBeFalse();
     });
   });
@@ -76,11 +76,11 @@ describe("HTTP interceptors", () => {
       navigate = spyOn(router, "navigate");
       onError = jasmine.createSpy("onError");
       localStorage.setItem("jwtToken", "ann-token");
-      client.get("/tags/").subscribe({ error: onError });
+      client.get("/tags").subscribe({ error: onError });
     });
 
     const answer = (body: object, status = 401) =>
-      http.expectOne("/api/tags/").flush(body, { status, statusText: "Error" });
+      http.expectOne("/api/tags").flush(body, { status, statusText: "Error" });
     const savedToken = () => localStorage.getItem("jwtToken");
 
     it("signs out and opens the sign-in page when a token is refused", () => {
@@ -130,11 +130,11 @@ describe("HTTP interceptors", () => {
 
     function failedRequest(context?: HttpContext): unknown {
       let error: unknown;
-      client.get("/user/", { context }).subscribe({
+      client.get("/user", { context }).subscribe({
         error: (err) => (error = err),
       });
       http
-        .expectOne("/api/user/")
+        .expectOne("/api/user")
         .flush(body, { status: 422, statusText: "Unprocessable Entity" });
       return error;
     }
