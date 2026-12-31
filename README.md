@@ -278,4 +278,9 @@ The deployment workflow in [section 9](#9-Automatic-Deployment) is separate: it 
 
 ## 11. License
 
-This project is licensed under the MIT License.
+This project is licensed under the [MIT License](LICENSE.txt), except for third-party code as noted below.
+
+- **Containerization and deployment**: created by [Behrouz Rajaei](https://github.com/behrouzRajaei) in the [upstream project](https://github.com/behrouzRajaei/conduit-container), with later changes by [Matt McCarthy](https://github.com/McCarthyCode) in this fork.
+- **`frontend/`**: based on Thinkster's [Angular RealWorld example app](https://github.com/gothinkster/angular-realworld-example-app), under the MIT License in [`frontend/LICENSE`](frontend/LICENSE).
+- **Theme and default avatar**: copied from the RealWorld project, under the MIT License in [`frontend/src/assets/vendor/realworld/LICENSE`](frontend/src/assets/vendor/realworld/LICENSE).
+- **`backend/`**: based on Thinkster's [Django RealWorld example app](https://github.com/gothinkster/django-realworld-example-app). We found no license in that repository, so `LICENSE.txt` doesn't cover Thinkster's code in `backend/`.
