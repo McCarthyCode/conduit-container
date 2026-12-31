@@ -1,4 +1,4 @@
-# Conduit – Dockerized RealWorld Application
+# Conduit – RealWorld Application
 
 [![CI](https://img.shields.io/github/actions/workflow/status/McCarthyCode/conduit-container/ci.yml?label=CI)](https://github.com/McCarthyCode/conduit-container/actions/workflows/ci.yml)
 [![release](https://img.shields.io/github/actions/workflow/status/McCarthyCode/conduit-container/release.yml?branch=main&label=release)](https://github.com/McCarthyCode/conduit-container/actions/workflows/release.yml)
@@ -12,7 +12,6 @@
 > **Note:** This is [McCarthyCode](https://github.com/McCarthyCode)'s fork of [behrouzRajaei/conduit-container](https://github.com/behrouzRajaei/conduit-container).
 
 A fully dockerized implementation of the RealWorld / Conduit application using Django (REST Framework) for the backend and Angular for the frontend. The project follows a modular architecture and is designed to be deployed easily using Docker, Docker Compose, and automatic GitHub Actions deployment.
----
 
 ## Table of Contents
 
@@ -24,10 +23,9 @@ A fully dockerized implementation of the RealWorld / Conduit application using D
 6. [Entrypoint Script](#6-entrypoint-script)
 7. [API Endpoints](#7-api-endpoints)
 8. [Contributing](#8-contributing)
-9. [Automatic Deployment](#9-Automatic-Deployment)
+9. [Automatic Deployment](#9-automatic-deployment)
 10. [Releases](#10-releases)
 11. [License](#11-license)
----
 
 ## 1. Features
 
@@ -39,18 +37,16 @@ A fully dockerized implementation of the RealWorld / Conduit application using D
 - Modular backend architecture (authentication, articles, profiles, core)
 - Production-ready WSGI server (Gunicorn)
 - Entrypoint script ensures proper container startup order
----
 
 ## 2. Prerequisites
 
 Ensure the following tools are installed:
 
 - [Docker](https://docs.docker.com/get-docker/)
-- Docker-Compose (>= 2.x)
-- Git
+- [Docker Compose](https://docs.docker.com/compose/install/#plugin-linux-only) (only for Linux systems running Docker Engine and Docker CLI)
+- [Git](https://git-scm.com/install/)
 
 No local Python, Node.js, or database installation is required.
----
 
 ## 3. Installation
 
@@ -82,8 +78,8 @@ Adjust the other values inside .env according to your environment. `VERSION` pic
 - Pull the container images of that release and start all services:
 
 ```bash
-docker-compose pull
-docker-compose up -d
+docker compose pull
+docker compose up -d
 ```
 
 To run your own changes instead, build both images locally with the tag that `VERSION` names, and skip the pull:
@@ -92,15 +88,14 @@ To run your own changes instead, build both images locally with the tag that `VE
 docker build -t ghcr.io/mccarthycode/conduit-backend:dev ./backend
 docker build -t ghcr.io/mccarthycode/conduit-frontend:dev ./frontend
 # with VERSION=dev in .env
-docker-compose up -d
+docker compose up -d
 ```
 
 - Verify running containers:
 
 ```bash
-docker-compose ps
+docker compose ps
 ```
----
 
 ## 4. Usage
 
@@ -164,8 +159,6 @@ services:
 
 Run `docker compose up -d`, then connect to `127.0.0.1:5432` with the database name, user and password from `.env`. If port 5432 is already in use, change the first `5432` to a free port and connect to that one.
 
----
-
 ## 5. Security & Secrets
 
 - No passwords, tokens, or credentials are hardcoded
@@ -173,7 +166,6 @@ Run `docker compose up -d`, then connect to `127.0.0.1:5432` with the database n
 - .env files are excluded from version control
 - No SSH keys or IP addresses are stored in the repository
 - Do not expose database ports externally
----
 
 ## 6. Entrypoint Script
 
@@ -204,7 +196,6 @@ Nginx handles the Angular frontend with:
 
 - /api/ requests proxied to backend
 - All other requests served from frontend build
----
 
 ## 7. API Endpoints
 
@@ -227,7 +218,6 @@ Nginx handles the Angular frontend with:
 - POST /api/profiles/{username}/follow
 
 All responses follow the RealWorld API specification.
----
 
 ## 8. Contributing
 
@@ -242,7 +232,7 @@ Steps:
 5. Open a Pull Request
 
 Follow existing code style and conventions.
----
+
 ## 9. Automatic Deployment
 
 This project includes a GitHub Actions workflow (.github/workflows/deploy.yml) that automates deployment:
@@ -255,7 +245,6 @@ This project includes a GitHub Actions workflow (.github/workflows/deploy.yml) t
 The workflow writes `.env` from the repository's Actions secrets. Set the `DJANGO_SECRET_KEY` secret to [a private key](#3-installation) first, or the backend won't start.
 
 Only the necessary files for deployment are used, keeping the process clean and reproducible.
----
 
 ## 10. Releases
 
@@ -285,11 +274,6 @@ The highest label among the Pull Requests merged since the last release wins. If
 
 The deployment workflow in [section 9](#9-Automatic-Deployment) is separate: it tags its images with a short commit SHA and never moves `latest`.
 
----
-
 ## 11. License
 
 This project is licensed under the MIT License.
-
----
-<!-- test trigger -->
