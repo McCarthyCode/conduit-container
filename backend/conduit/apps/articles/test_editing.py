@@ -1,3 +1,5 @@
+from unittest.mock import patch
+
 from django.contrib.auth import get_user_model
 from django.urls import reverse
 from rest_framework.test import APITestCase
@@ -38,8 +40,9 @@ class EditingTestCase(APITestCase):
 
     def assertTags(self, response, tags):
         self.assertIn(response.status_code, (200, 201), response.content)
-        self.assertCountEqual(response.data['tagList'], tags)
+        self.assertEqual(response.data['tagList'], tags)
         article = Article.objects.get(slug=response.data['slug'])
+        self.assertEqual([tag.tag for tag in article.ordered_tags], tags)
         self.assertCountEqual([tag.tag for tag in article.tags.all()], tags)
 
     def assertTagError(self, response, message):
@@ -86,6 +89,100 @@ class UpdateTests(EditingTestCase):
         article = Article.objects.get()
         self.assertEqual(article.body, 'Text')
         self.assertEqual([tag.tag for tag in article.tags.all()], ['one'])
+
+
+class TagOrderTests(EditingTestCase):
+    def tag_lists(self, url, key, **params):
+        response = self.client.get(url, params)
+        self.assertEqual(response.status_code, 200)
+        data = response.json()[key]
+        articles = data if isinstance(data, list) else [data]
+        return {article['slug']: article['tagList'] for article in articles}
+
+    def test_order_belongs_to_each_article(self):
+        first = self.create(['c', 'a', 'b'])
+        self.assertTags(first, ['c', 'a', 'b'])
+        second = self.create(['b', 'c', 'd', 'a'])
+        self.assertTags(second, ['b', 'c', 'd', 'a'])
+        self.assertTags(
+            self.update(first.data['slug'], body='New'), ['c', 'a', 'b']
+        )
+
+    def test_update_changes_the_order(self):
+        slug = self.create(['one', 'two', 'three']).data['slug']
+
+        for tags in (
+            ['three', 'one', 'two'], ['two', 'one', 'three'],
+            ['four', 'three', 'five', 'one'], ['one', 'four'],
+        ):
+            with self.subTest(tags=tags):
+                self.assertTags(self.update(slug, tagList=tags), tags)
+
+    def test_repeated_tag_keeps_its_first_position(self):
+        sent, saved = ['b', 'a', 'B', 'c', 'a'], ['b', 'a', 'c']
+        self.assertTags(self.create(sent), saved)
+        slug = self.create(['c', 'a', 'b']).data['slug']
+        self.assertTags(self.update(slug, tagList=sent), saved)
+
+    def test_every_response_keeps_the_order(self):
+        reader = create_user('reader')
+        reader.profile.follow(self.author.profile)
+        expected = {
+            self.create(tags).data['slug']: tags
+            for tags in (['b', 'c', 'a'], ['a', 'c', 'b'], [])
+        }
+        self.client.force_authenticate(user=reader)
+
+        for slug, tags in expected.items():
+            url = reverse('articles:article-detail', kwargs={'slug': slug})
+            self.assertEqual(self.tag_lists(url, 'article'), {slug: tags})
+
+            favorite = '/api/articles/{}/favorite'.format(slug)
+            for send in (
+                self.client.post, self.client.delete, self.client.post
+            ):
+                response = send(favorite)
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(response.data['tagList'], tags)
+
+        articles = reverse('articles:article-list')
+        for params in ({}, {'author': 'jake'}, {'favorited': 'reader'}):
+            with self.subTest(params=params):
+                self.assertEqual(
+                    self.tag_lists(articles, 'articles', **params), expected
+                )
+
+        tagged = {slug: tags for slug, tags in expected.items() if tags}
+        self.assertEqual(
+            self.tag_lists(articles, 'articles', tag='c'), tagged
+        )
+        self.assertEqual(
+            self.tag_lists('/api/articles/feed', 'articles'), expected
+        )
+
+    def test_order_is_read_with_one_query(self):
+        slug = self.create(['c', 'a', 'b']).data['slug']
+        article = Article.objects.get(slug=slug)
+
+        with self.assertNumQueries(1):
+            names = [tag.tag for tag in article.ordered_tags]
+
+        self.assertEqual(names, ['c', 'a', 'b'])
+
+    def test_failed_update_keeps_the_article_and_its_tags(self):
+        slug = self.create(['b', 'a']).data['slug']
+
+        # Fail after the old tags are gone.
+        with patch.object(
+            Article, 'set_tags', autospec=True,
+            side_effect=lambda article, tags: article.tags.clear() or 1 / 0
+        ):
+            with self.assertRaises(ZeroDivisionError):
+                self.update(slug, body='New text', tagList=['a'])
+
+        article = Article.objects.get()
+        self.assertEqual(article.body, 'Text')
+        self.assertEqual([tag.tag for tag in article.ordered_tags], ['b', 'a'])
 
 
 class TagTests(EditingTestCase):
