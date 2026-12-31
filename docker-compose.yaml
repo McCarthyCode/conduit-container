@@ -3,8 +3,6 @@ services:
     image: ghcr.io/mccarthycode/conduit-backend:${VERSION}
     container_name: conduit-backend
     environment:
-      # Only the names: the values come from .env. A name that isn't in .env stays
-      # unset in the container.
       - DJANGO_SECRET_KEY
       - DJANGO_DEBUG
       - DJANGO_ALLOWED_HOSTS
