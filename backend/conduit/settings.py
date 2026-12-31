@@ -72,4 +72,5 @@ AUTH_USER_MODEL = "authentication.User"
 REST_FRAMEWORK = {
   "DEFAULT_RENDERER_CLASSES": ( "rest_framework.renderers.JSONRenderer", ),
   "DEFAULT_AUTHENTICATION_CLASSES": ( "conduit.apps.authentication.backends.JWTAuthentication", ),
+  "EXCEPTION_HANDLER": "conduit.apps.core.exceptions.core_exception_handler",
 }

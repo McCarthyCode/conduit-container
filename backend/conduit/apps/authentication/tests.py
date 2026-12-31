@@ -54,15 +54,17 @@ class SignUpTests(AuthenticationTestCase):
         response = self.client.post(
             '/api/profiles/bob/follow', HTTP_AUTHORIZATION='Token ' + token
         )
-        self.assertEqual(response.status_code, 201)
+        self.assertEqual(response.status_code, 200)
         self.assertTrue(response.data['following'])
 
     def test_rejects_a_taken_email_whatever_the_domain_case(self):
         self.sign_up()
 
         response = self.sign_up('ann2', 'ann@EXAMPLE.com')
-        self.assertEqual(response.status_code, 400)
-        self.assertIn('email', response.data)
+        self.assertEqual(response.status_code, 409)
+        self.assertEqual(
+            response.json(), {'errors': {'email': ['has already been taken']}}
+        )
 
     def test_ignores_a_stale_token(self):
         response = self.sign_up(HTTP_AUTHORIZATION='Token dummy-token')
@@ -86,16 +88,16 @@ class LoginTests(AuthenticationTestCase):
 
     def test_wrong_password(self):
         response = self.log_in(password='wrong')
-        self.assertEqual(response.status_code, 400)
+        self.assertEqual(response.status_code, 401)
         self.assertEqual(
-            response.data['non_field_errors'], ['Invalid email or password.']
+            response.json(), {'errors': {'credentials': ['invalid']}}
         )
 
     def test_unknown_email(self):
         response = self.log_in('nobody@example.com')
-        self.assertEqual(response.status_code, 400)
+        self.assertEqual(response.status_code, 401)
         self.assertEqual(
-            response.data['non_field_errors'], ['Invalid email or password.']
+            response.json(), {'errors': {'credentials': ['invalid']}}
         )
 
     def test_ignores_a_stale_token(self):
@@ -103,9 +105,180 @@ class LoginTests(AuthenticationTestCase):
         self.assertEqual(response.status_code, 200)
 
 
+class ValidationTests(AuthenticationTestCase):
+    def test_sign_up(self):
+        for field, value, message in (
+            ('username', '', "can't be blank"),
+            ('username', None, "can't be blank"),
+            ('email', '', "can't be blank"),
+            ('email', 'ann@', 'is invalid'),
+            ('password', '', "can't be blank"),
+        ):
+            with self.subTest(field=field, value=value):
+                user = {
+                    'username': 'ann', 'email': 'ann@example.com',
+                    'password': self.password, field: value,
+                }
+                response = self.client.post(
+                    '/api/users', {'user': user}, format='json'
+                )
+                self.assertEqual(response.status_code, 422)
+                self.assertEqual(
+                    response.json(), {'errors': {field: [message]}}
+                )
+
+    def test_sign_up_without_data(self):
+        response = self.client.post('/api/users', {}, format='json')
+        self.assertEqual(response.status_code, 422)
+        self.assertEqual(response.json(), {'errors': {
+            'username': ["can't be blank"],
+            'email': ["can't be blank"],
+            'password': ["can't be blank"],
+        }})
+
+    def test_taken_and_blank_together(self):
+        self.sign_up()
+        response = self.client.post('/api/users', {'user': {
+            'username': 'ann', 'email': '', 'password': self.password,
+        }}, format='json')
+        self.assertEqual(response.status_code, 422)
+        self.assertEqual(response.json(), {'errors': {
+            'username': ['has already been taken'],
+            'email': ["can't be blank"],
+        }})
+
+    def test_log_in(self):
+        for user, field, message in (
+            ({'email': '', 'password': 'x'}, 'email', "can't be blank"),
+            ({'email': 'ann', 'password': 'x'}, 'email', 'is invalid'),
+            ({'email': 'ann@example.com'}, 'password', "can't be blank"),
+        ):
+            with self.subTest(user=user):
+                response = self.client.post(
+                    '/api/users/login', {'user': user}, format='json'
+                )
+                self.assertEqual(response.status_code, 422)
+                self.assertEqual(
+                    response.json(), {'errors': {field: [message]}}
+                )
+
+    def test_malformed_json(self):
+        response = self.client.post(
+            '/api/users', '{', content_type='application/json'
+        )
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(list(response.json()['errors']), ['detail'])
+
+
 class CurrentUserTests(AuthenticationTestCase):
     def setUp(self):
         self.token = self.sign_up().data['user']['token']
+
+    def update(self, **fields):
+        return self.client.put(
+            '/api/user', {'user': fields}, format='json',
+            HTTP_AUTHORIZATION='Token ' + self.token
+        )
+
+    def test_every_user_response_has_the_same_keys(self):
+        self.update(bio='Hi', image='https://example.com/a.png')
+
+        for name, response, bio in (
+            ('sign up', self.sign_up('bob', 'bob@example.com'), None),
+            ('log in', self.log_in(), 'Hi'),
+            ('get', self.get_user(self.token), 'Hi'),
+            ('update', self.update(), 'Hi'),
+        ):
+            with self.subTest(name):
+                body = response.json()
+                self.assertEqual(list(body), ['user'])
+                self.assertEqual(
+                    set(body['user']),
+                    {'username', 'email', 'token', 'bio', 'image'}
+                )
+                self.assertEqual(body['user']['bio'], bio)
+
+    def test_bio_and_image_are_saved_on_the_profile(self):
+        image = 'https://example.com/a.png'
+        response = self.update(bio='Hi', image=image)
+        self.assertEqual(response.status_code, 200)
+
+        user = self.get_user(self.token).json()['user']
+        self.assertEqual((user['bio'], user['image']), ('Hi', image))
+        profile = self.client.get('/api/profiles/ann').json()['profile']
+        self.assertEqual((profile['bio'], profile['image']), ('Hi', image))
+
+    def test_null_and_empty_clear_bio_and_image(self):
+        for value in (None, ''):
+            with self.subTest(value=value):
+                self.update(bio='Hi', image='https://example.com/a.png')
+                response = self.update(bio=value, image=value)
+                self.assertEqual(response.status_code, 200)
+
+                user = self.get_user(self.token).json()['user']
+                self.assertIsNone(user['bio'])
+                self.assertIsNone(user['image'])
+
+    def test_update_leaves_other_fields_alone(self):
+        self.update(bio='Hi', image='https://example.com/a.png')
+        self.update(username='anna')
+
+        user = self.get_user(self.token).json()['user']
+        self.assertEqual(user['username'], 'anna')
+        self.assertEqual(user['email'], 'ann@example.com')
+        self.assertEqual(user['bio'], 'Hi')
+        self.assertEqual(user['image'], 'https://example.com/a.png')
+
+    def test_new_password_replaces_the_old_one(self):
+        response = self.update(password='new-password')
+        self.assertEqual(response.status_code, 200)
+        self.assertNotIn('password', response.json()['user'])
+
+        self.assertEqual(self.log_in().status_code, 401)
+        self.assertEqual(self.log_in(password='new-password').status_code, 200)
+        token = response.json()['user']['token']
+        self.assertEqual(self.get_user(token).status_code, 200)
+
+    def test_update_without_a_password_keeps_it(self):
+        self.assertEqual(self.update(bio='Hi').status_code, 200)
+        self.assertEqual(self.log_in().status_code, 200)
+
+    def test_empty_password_is_rejected(self):
+        for password in ('', '  ', None):
+            with self.subTest(password=password):
+                response = self.update(password=password, bio='Hi')
+                self.assertEqual(response.status_code, 422)
+                self.assertEqual(
+                    response.json(),
+                    {'errors': {'password': ["can't be blank"]}}
+                )
+                self.assertEqual(self.log_in().status_code, 200)
+                self.assertIsNone(
+                    self.get_user(self.token).json()['user']['bio']
+                )
+
+    def test_invalid_update_keeps_the_password(self):
+        response = self.update(password='new-password', email='bad')
+        self.assertEqual(response.status_code, 422)
+        self.assertEqual(self.log_in().status_code, 200)
+
+    def test_invalid_update_saves_nothing(self):
+        for fields, status_code, errors in (
+            ({'image': 'not a url'}, 422, {'image': ['is invalid']}),
+            ({'image': 'https://example.com/' + 'a' * 181}, 422,
+             {'image': ['is too long (maximum is 200 characters)']}),
+            ({'email': None}, 422, {'email': ["can't be blank"]}),
+            ({'username': 'bob'}, 409,
+             {'username': ['has already been taken']}),
+        ):
+            with self.subTest(fields=fields):
+                self.sign_up('bob', 'bob@example.com')
+                response = self.update(bio='Hi', **fields)
+                self.assertEqual(response.status_code, status_code)
+                self.assertEqual(response.json(), {'errors': errors})
+                self.assertIsNone(
+                    self.get_user(self.token).json()['user']['bio']
+                )
 
     def test_returns_a_token_that_keeps_working(self):
         token = self.get_user(self.token).data['user']['token']
@@ -137,13 +310,13 @@ class CurrentUserTests(AuthenticationTestCase):
             with self.subTest(name):
                 response = self.get_user(token)
                 self.assertEqual(response.status_code, 401)
-                self.assertIn('detail', response.data)
+                self.assertEqual(list(response.data['errors']), ['token'])
 
     def test_deactivated_user(self):
         User.objects.update(is_active=False)
 
         self.assertEqual(self.get_user(self.token).status_code, 401)
-        self.assertEqual(self.log_in().status_code, 400)
+        self.assertEqual(self.log_in().status_code, 401)
 
 
 class UserModelTests(AuthenticationTestCase):

@@ -1,15 +1,17 @@
 from rest_framework import serializers
 
+from conduit.apps.core.serializers import SpecErrorMessagesMixin
 from conduit.apps.profiles.serializers import ProfileSerializer
 
 from .models import Article, Comment, Tag
 from .relations import TagRelatedField
 
 
-class ArticleSerializer(serializers.ModelSerializer):
+class ArticleSerializer(SpecErrorMessagesMixin, serializers.ModelSerializer):
     author = ProfileSerializer(read_only=True)
     description = serializers.CharField(required=False)
-    slug = serializers.SlugField(required=False)
+    # Always made from the title, by the signal in `signals.py`.
+    slug = serializers.SlugField(read_only=True)
 
     favorited = serializers.SerializerMethodField()
     favoritesCount = serializers.SerializerMethodField(
@@ -74,7 +76,16 @@ class ArticleSerializer(serializers.ModelSerializer):
         return instance.updated_at.isoformat()
 
 
-class CommentSerializer(serializers.ModelSerializer):
+class ArticlePreviewSerializer(ArticleSerializer):
+    """An article in a list, which the spec returns without its body."""
+
+    class Meta(ArticleSerializer.Meta):
+        fields = tuple(
+            name for name in ArticleSerializer.Meta.fields if name != 'body'
+        )
+
+
+class CommentSerializer(SpecErrorMessagesMixin, serializers.ModelSerializer):
     author = ProfileSerializer(required=False)
 
     createdAt = serializers.SerializerMethodField(method_name='get_created_at')
