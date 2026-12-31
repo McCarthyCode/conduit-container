@@ -55,14 +55,15 @@ export class UserService {
 
   getCurrentUser(): Observable<{ user: User }> {
     const context = new HttpContext().set(FULL_ERROR, true);
+    const token = this.jwtService.getToken();
 
     return this.http.get<{ user: User }>("/user/", { context }).pipe(
       tap({
         next: ({ user }) => this.setAuth(user),
         error: (err: HttpErrorResponse) => {
           // Keep the token after a temporary failure, so that a refresh signs
-          // the user back in.
-          if (err.status === 401) {
+          // the user back in. Keep a newer one that another tab has saved.
+          if (err.status === 401 && this.jwtService.getToken() === token) {
             this.purgeAuth();
           }
         },
@@ -73,9 +74,8 @@ export class UserService {
 
   update(user: Partial<User>): Observable<{ user: User }> {
     return this.http.put<{ user: User }>("/user/", { user }).pipe(
-      tap(({ user }) => {
-        this.currentUserSubject.next(user);
-      })
+      // The token changes with the password, so save the new one.
+      tap(({ user }) => this.setAuth(user))
     );
   }
 

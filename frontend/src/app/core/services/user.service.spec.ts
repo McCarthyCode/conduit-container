@@ -130,9 +130,20 @@ describe("UserService", () => {
     expect(savedToken()).toBe(ann.token);
   });
 
-  it("publishes the updated user", () => {
+  it("keeps a token that another tab saved before a 401", () => {
     service.setAuth(ann);
-    const updated = { ...ann, bio: "Hi" };
+    service.getCurrentUser().subscribe({ error: () => {} });
+    localStorage.setItem("jwtToken", "newer-token");
+    http
+      .expectOne("/user/")
+      .flush({ errors: {} }, { status: 401, statusText: "Unauthorized" });
+
+    expect(savedToken()).toBe("newer-token");
+  });
+
+  it("publishes the updated user and saves the new token", () => {
+    service.setAuth(ann);
+    const updated = { ...ann, bio: "Hi", token: "new-token" };
     service.update({ bio: "Hi" }).subscribe();
 
     const req = http.expectOne("/user/");
@@ -140,7 +151,7 @@ describe("UserService", () => {
     expect(req.request.body).toEqual({ user: { bio: "Hi" } });
     req.flush({ user: updated });
 
-    expect(currentUser).toEqual(updated);
+    expectSignedIn(updated);
   });
 
   it("signs out and opens the home page", () => {

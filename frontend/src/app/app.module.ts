@@ -11,6 +11,7 @@ import { catchError, EMPTY } from "rxjs";
 import { HTTP_INTERCEPTORS, HttpClientModule } from "@angular/common/http";
 import { TokenInterceptor } from "./core/interceptors/token.interceptor";
 import { ErrorInterceptor } from "./core/interceptors/error.interceptor";
+import { SessionInterceptor } from "./core/interceptors/session.interceptor";
 import { ApiInterceptor } from "./core/interceptors/api.interceptor";
 
 export function initAuth(jwtService: JwtService, userService: UserService) {
@@ -40,6 +41,8 @@ export function initAuth(jwtService: JwtService, userService: UserService) {
     { provide: HTTP_INTERCEPTORS, useClass: ApiInterceptor, multi: true },
     { provide: HTTP_INTERCEPTORS, useClass: TokenInterceptor, multi: true },
     { provide: HTTP_INTERCEPTORS, useClass: ErrorInterceptor, multi: true },
+    // After ErrorInterceptor, which hides the status from the ones before it.
+    { provide: HTTP_INTERCEPTORS, useClass: SessionInterceptor, multi: true },
   ],
   bootstrap: [AppComponent],
 })

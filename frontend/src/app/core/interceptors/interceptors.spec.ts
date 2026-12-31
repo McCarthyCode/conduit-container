@@ -8,6 +8,7 @@ import {
   HttpTestingController,
 } from "@angular/common/http/testing";
 import { TestBed } from "@angular/core/testing";
+import { Router } from "@angular/router";
 import { AppModule } from "../../app.module";
 import { FULL_ERROR } from "./error.interceptor";
 
@@ -61,6 +62,66 @@ describe("HTTP interceptors", () => {
 
       const { request } = http.expectOne("/api/tags/");
       expect(request.headers.has("Authorization")).toBeFalse();
+    });
+  });
+
+  describe("SessionInterceptor", () => {
+    const refused = { errors: { token: ["is invalid"] } };
+    let navigate: jasmine.Spy;
+    let onError: jasmine.Spy;
+
+    beforeEach(() => {
+      const router = TestBed.inject(Router);
+      router.navigated = true;
+      navigate = spyOn(router, "navigate");
+      onError = jasmine.createSpy("onError");
+      localStorage.setItem("jwtToken", "ann-token");
+      client.get("/tags/").subscribe({ error: onError });
+    });
+
+    const answer = (body: object, status = 401) =>
+      http.expectOne("/api/tags/").flush(body, { status, statusText: "Error" });
+    const savedToken = () => localStorage.getItem("jwtToken");
+
+    it("signs out and opens the sign-in page when a token is refused", () => {
+      answer(refused);
+
+      expect(savedToken()).toBeNull();
+      expect(navigate).toHaveBeenCalledOnceWith(["/login"]);
+      expect(onError).not.toHaveBeenCalled();
+    });
+
+    it("does the same after another tab has signed out", () => {
+      localStorage.clear();
+      answer(refused);
+
+      expect(navigate).toHaveBeenCalledOnceWith(["/login"]);
+    });
+
+    it("keeps a token that another tab has saved since", () => {
+      localStorage.setItem("jwtToken", "newer-token");
+      answer(refused);
+
+      expect(savedToken()).toBe("newer-token");
+      expect(navigate).not.toHaveBeenCalled();
+      expect(onError).toHaveBeenCalledOnceWith(refused);
+    });
+
+    it("leaves the page alone while the app starts", () => {
+      TestBed.inject(Router).navigated = false;
+      answer(refused);
+
+      expect(navigate).not.toHaveBeenCalled();
+      expect(onError).toHaveBeenCalledOnceWith(refused);
+    });
+
+    it("ignores errors that aren't about the token", () => {
+      const wrongPassword = { errors: { credentials: ["invalid"] } };
+      answer(wrongPassword);
+
+      expect(savedToken()).toBe("ann-token");
+      expect(navigate).not.toHaveBeenCalled();
+      expect(onError).toHaveBeenCalledOnceWith(wrongPassword);
     });
   });
 
