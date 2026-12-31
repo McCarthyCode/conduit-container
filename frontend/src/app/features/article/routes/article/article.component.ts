@@ -15,6 +15,7 @@ import { catchError } from "rxjs/operators";
 import { combineLatest, throwError } from "rxjs";
 import { Comment } from "../../models/comment.model";
 import { IfAuthenticatedDirective } from "../../../../shared/directives/if-authenticated.directive";
+import { DefaultAvatarDirective } from "../../../../shared/directives/default-avatar.directive";
 import { Errors } from "../../../../core/models/errors.model";
 import { Profile } from "../../../profile/models/profile.model";
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
@@ -38,6 +39,7 @@ import { FollowButtonComponent } from "../../../profile/components/follow-button
     ArticleCommentComponent,
     ReactiveFormsModule,
     IfAuthenticatedDirective,
+    DefaultAvatarDirective,
     NgIf,
   ],
   standalone: true,

@@ -13,7 +13,7 @@ import { Errors } from "../../core/models/errors.model";
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 
 interface SettingsForm {
-  image: FormControl<string>;
+  image: FormControl<string | null>;
   username: FormControl<string>;
   bio: FormControl<string>;
   email: FormControl<string>;
@@ -29,7 +29,7 @@ interface SettingsForm {
 export default class SettingsComponent implements OnInit {
   user!: User;
   settingsForm = new FormGroup<SettingsForm>({
-    image: new FormControl("", { nonNullable: true }),
+    image: new FormControl<string | null>("", { nonNullable: true }),
     username: new FormControl("", { nonNullable: true }),
     bio: new FormControl("", { nonNullable: true }),
     email: new FormControl("", { nonNullable: true }),

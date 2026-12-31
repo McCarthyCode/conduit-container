@@ -1,8 +1,9 @@
 import { Component, inject } from "@angular/core";
 import { UserService } from "../services/user.service";
 import { RouterLink, RouterLinkActive } from "@angular/router";
-import { AsyncPipe, NgIf } from "@angular/common";
+import { AsyncPipe } from "@angular/common";
 import { IfAuthenticatedDirective } from "../../shared/directives/if-authenticated.directive";
+import { DefaultAvatarDirective } from "../../shared/directives/default-avatar.directive";
 
 @Component({
   selector: "app-layout-header",
@@ -11,8 +12,8 @@ import { IfAuthenticatedDirective } from "../../shared/directives/if-authenticat
     RouterLinkActive,
     RouterLink,
     AsyncPipe,
-    NgIf,
     IfAuthenticatedDirective,
+    DefaultAvatarDirective,
   ],
   standalone: true,
 })
