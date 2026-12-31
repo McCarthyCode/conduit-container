@@ -274,7 +274,7 @@ Every Pull Request to `main` needs exactly one release label, which decides the 
 
 The highest label among the Pull Requests merged since the last release wins. If they are all `release:none`, nothing is published, and those changes go out with the next release.
 
-The deployment workflow in [section 9](#9-Automatic-Deployment) is separate: it tags its images with a short commit SHA and never moves `latest`.
+The deployment workflow in [section 9](#9-automatic-deployment) is separate: it tags its images with a short commit SHA and never moves `latest`.
 
 ## 11. License
 
