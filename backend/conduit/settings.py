@@ -2,11 +2,13 @@ import os
 
 from pathlib import Path
 
+from conduit.secret_key import read_secret_key
+
 # --- Base Directory ---
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 # --- Secret & Debug ---
-SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY", "unsafe-dev-key")
+SECRET_KEY = read_secret_key()
 DEBUG = os.environ.get("DJANGO_DEBUG", "False").lower() == "true"
 
 # --- Allowed Hosts ---
