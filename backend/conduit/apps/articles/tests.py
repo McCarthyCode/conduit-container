@@ -330,6 +330,19 @@ class ArticleResponseTests(APITestCase):
         self.assertEqual(list(body), ['comments'])
         self.assertEqual(len(body['comments']), 25)
 
+    def test_comments_when_signed_out(self):
+        self.create_article('one')
+        self.client.force_authenticate(user=None)
+        self.assertEqual(
+            self.get('/api/articles/one/comments'), {'comments': []}
+        )
+
+        response = self.client.get('/api/articles/nope/comments')
+        self.assertEqual(response.status_code, 404)
+        self.assertEqual(
+            response.json(), {'errors': {'article': ['not found']}}
+        )
+
     def test_tags_are_not_wrapped_twice(self):
         Tag.objects.create(tag='django', slug='django')
         self.assertEqual(self.get('/api/tags'), {'tags': ['django']})
@@ -403,6 +416,7 @@ class ArticleErrorTests(APITestCase):
             ('put', '/api/articles/nope', 'article'),
             ('post', '/api/articles/nope/favorite', 'article'),
             ('delete', '/api/articles/nope/favorite', 'article'),
+            ('get', '/api/articles/nope/comments', 'article'),
             ('post', '/api/articles/nope/comments', 'article'),
             ('delete', '/api/articles/nope/comments/1', 'article'),
             ('delete', '/api/articles/one/comments/1', 'comment'),

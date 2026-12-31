@@ -142,6 +142,12 @@ class CommentsListCreateAPIView(generics.ListCreateAPIView):
 
         return queryset.filter(**filters)
 
+    def list(self, request, article_slug=None):
+        if not Article.objects.filter(slug=article_slug).exists():
+            raise ArticleNotFound()
+
+        return super().list(request)
+
     def create(self, request, article_slug=None):
         data = request.data.get('comment', {})
         context = {'author': request.user.profile}
