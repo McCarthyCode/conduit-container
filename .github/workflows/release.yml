@@ -10,6 +10,7 @@
 # label still counts when its own run was skipped or failed. If every one of
 # those PRs is "release:none", no release is published; their changes go out
 # with the next release that has a patch, minor or major PR behind it.
+# Until the first vX.Y.Z tag exists, only the pushed commit's own PR is read.
 # A workflow_dispatch run with an explicit bump ignores the labels.
 # The release notes are GitHub's generated notes since the previous tag.
 #
