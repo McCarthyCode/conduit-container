@@ -1,1 +1,43 @@
 /* You can add global styles to this file, and also import other style files */
+
+/*
+ * Article bodies are rendered from markdown. The theme's reset clears the
+ * browser defaults for these elements and doesn't style them again.
+ */
+.article-content blockquote,
+.article-content pre,
+.article-content table {
+  margin-bottom: 2rem;
+}
+
+.article-content blockquote {
+  padding-left: 1rem;
+  border-left: 4px solid var(--border);
+}
+
+.article-content blockquote > :last-child {
+  margin-bottom: 0;
+}
+
+.article-content pre {
+  overflow-x: auto;
+}
+
+.article-content table {
+  border-collapse: collapse;
+}
+
+.article-content th,
+.article-content td {
+  padding: 0.25rem 0.75rem;
+  border: 1px solid var(--border);
+}
+
+.article-content img {
+  max-width: 100%;
+}
+
+/* The theme indents every list in an article, including the tags below it. */
+.article-page .article-content ul.tag-list {
+  padding-left: 0;
+}

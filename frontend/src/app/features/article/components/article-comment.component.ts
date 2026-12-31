@@ -5,6 +5,7 @@ import { RouterLink } from "@angular/router";
 import { map } from "rxjs/operators";
 import { Comment } from "../models/comment.model";
 import { AsyncPipe, DatePipe, NgIf } from "@angular/common";
+import { DefaultAvatarDirective } from "../../../shared/directives/default-avatar.directive";
 
 @Component({
   selector: "app-article-comment",
@@ -21,7 +22,10 @@ import { AsyncPipe, DatePipe, NgIf } from "@angular/common";
             class="comment-author"
             [routerLink]="['/profile', comment.author.username]"
           >
-            <img [src]="comment.author.image" class="comment-author-img" />
+            <img
+              [defaultAvatar]="comment.author.image"
+              class="comment-author-img"
+            />
           </a>
           &nbsp;
           <a
@@ -42,7 +46,7 @@ import { AsyncPipe, DatePipe, NgIf } from "@angular/common";
       </div>
     }
   `,
-  imports: [RouterLink, DatePipe, NgIf, AsyncPipe],
+  imports: [RouterLink, DatePipe, NgIf, AsyncPipe, DefaultAvatarDirective],
   standalone: true,
 })
 export class ArticleCommentComponent {
