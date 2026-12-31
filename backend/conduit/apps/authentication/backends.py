@@ -10,6 +10,11 @@ from .models import User
 class JWTAuthentication(authentication.BaseAuthentication):
     authentication_header_prefix = 'Token'
 
+    def authenticate_header(self, request):
+        # Without this, REST Framework answers a missing or invalid token with
+        # a 403 instead of a 401.
+        return self.authentication_header_prefix
+
     def authenticate(self, request):
         """
         The `authenticate` method is called on every request, regardless of
@@ -56,8 +61,12 @@ class JWTAuthentication(authentication.BaseAuthentication):
         # we simply have to decode `prefix` and `token`. This does not make for
         # clean code, but it is a good decision because we would get an error
         # if we didn't decode these values.
-        prefix = auth_header[0].decode('utf-8')
-        token = auth_header[1].decode('utf-8')
+        try:
+            prefix = auth_header[0].decode('utf-8')
+            token = auth_header[1].decode('utf-8')
+        except UnicodeDecodeError:
+            msg = 'Invalid authentication. Could not decode token.'
+            raise exceptions.AuthenticationFailed(msg)
 
         if prefix.lower() != auth_header_prefix:
             # The auth header prefix is not what we expected. Do not attempt to
@@ -75,13 +84,15 @@ class JWTAuthentication(authentication.BaseAuthentication):
         successful, return the user and token. If not, throw an error.
         """
         try:
-            payload = jwt.decode(token, settings.SECRET_KEY)
+            payload = jwt.decode(
+                token, settings.SECRET_KEY, algorithms=['HS256']
+            )
         except:
             msg = 'Invalid authentication. Could not decode token.'
             raise exceptions.AuthenticationFailed(msg)
 
         try:
-            user = User.objects.get(pk=payload['id'])
+            user = User.objects.get(pk=payload.get('id'))
         except User.DoesNotExist:
             msg = 'No user matching this token was found.'
             raise exceptions.AuthenticationFailed(msg)

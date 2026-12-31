@@ -63,8 +63,11 @@ DATABASES = {
 STATIC_URL = "/static/"
 STATIC_ROOT = BASE_DIR / "staticfiles"
 
+# --- Authentication ---
+AUTH_USER_MODEL = "authentication.User"
+
 # --- REST Framework ---
 REST_FRAMEWORK = {
   "DEFAULT_RENDERER_CLASSES": ( "rest_framework.renderers.JSONRenderer", ),
-  "DEFAULT_AUTHENTICATION_CLASSES": ( "rest_framework.authentication.TokenAuthentication", ),
+  "DEFAULT_AUTHENTICATION_CLASSES": ( "conduit.apps.authentication.backends.JWTAuthentication", ),
 }

@@ -1,3 +1,5 @@
+import os
+
 import jwt
 
 from datetime import datetime, timedelta
@@ -42,15 +44,8 @@ class UserManager(BaseUserManager):
         Superuser powers means that this use is an admin that can do anything
         they want.
         """
-        import os
-        print('Reading superuser password from env')
-        SUPER_USER_PASSWORD = os.environ.get(
-            'DJANGO_SUPERUSER_PASSWORD', '')
-        if len(SUPER_USER_PASSWORD) >= 4:
-            password = SUPER_USER_PASSWORD
-        else:
-            print('Setting default password since no superuser password was provided.')
-            password = 'securepass'
+        if password is None:
+            password = os.environ.get('DJANGO_SUPERUSER_PASSWORD')
 
         user = self.create_user(username, email, password)
         user.is_superuser = True
@@ -69,22 +64,6 @@ class User(AbstractBaseUser, PermissionsMixin, TimestampedModel):
     REQUIRED_FIELDS = ['username']
 
     objects = UserManager()
-
-    # Override M2M fields to avoid clashes
-    groups = models.ManyToManyField(
-        'auth.Group',
-        related_name='custom_user_set',  # unique name
-        blank=True,
-        help_text='The groups this user belongs to.',
-        verbose_name='groups',
-    )
-    user_permissions = models.ManyToManyField(
-        'auth.Permission',
-        related_name='custom_user_permissions_set',  # unique name
-        blank=True,
-        help_text='Specific permissions for this user.',
-        verbose_name='user permissions',
-    )
 
     def __str__(self):
         return self.email
