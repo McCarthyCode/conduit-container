@@ -6,6 +6,8 @@ from .serializers import RegistrationSerializer, LoginSerializer, UserSerializer
 
 
 class RegistrationAPIView(APIView):
+    # Skip token checks, so a stale token never blocks signing up.
+    authentication_classes = ()
     permission_classes = (AllowAny,)
     serializer_class = RegistrationSerializer
 
@@ -21,6 +23,8 @@ class RegistrationAPIView(APIView):
 
 
 class LoginAPIView(APIView):
+    # Skip token checks, so a stale token never blocks signing in.
+    authentication_classes = ()
     permission_classes = (AllowAny,)
     serializer_class = LoginSerializer
 
