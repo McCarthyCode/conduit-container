@@ -113,6 +113,8 @@ class ValidationTests(AuthenticationTestCase):
             ('email', '', "can't be blank"),
             ('email', 'ann@', 'is invalid'),
             ('password', '', "can't be blank"),
+            ('password', 'short7c',
+             'is too short (minimum is 8 characters)'),
         ):
             with self.subTest(field=field, value=value):
                 user = {
@@ -168,6 +170,87 @@ class ValidationTests(AuthenticationTestCase):
         )
         self.assertEqual(response.status_code, 400)
         self.assertEqual(list(response.json()['errors']), ['detail'])
+
+
+class PasswordLengthTests(AuthenticationTestCase):
+    too_short = {
+        'errors': {'password': ['is too short (minimum is 8 characters)']}
+    }
+
+    def update(self, token, **fields):
+        return self.client.put(
+            '/api/user', {'user': fields}, format='json',
+            HTTP_AUTHORIZATION='Token ' + token
+        )
+
+    def test_shorter_than_the_minimum(self):
+        token = self.sign_up().data['user']['token']
+        # Characters count, not bytes: the second one is 14 bytes long. Spaces
+        # at either end are trimmed, so they don't count.
+        for password in ('short7c', '\u043f' * 7, ' short7c '):
+            with self.subTest(password=password):
+                response = self.client.post('/api/users', {'user': {
+                    'username': 'bob', 'email': 'bob@example.com',
+                    'password': password,
+                }}, format='json')
+                self.assertEqual(response.status_code, 422)
+                self.assertEqual(response.json(), self.too_short)
+
+                response = self.update(token, password=password, bio='Hi')
+                self.assertEqual(response.status_code, 422)
+                self.assertEqual(response.json(), self.too_short)
+
+        self.assertFalse(User.objects.filter(username='bob').exists())
+        self.assertEqual(self.log_in().status_code, 200)
+        self.assertIsNone(self.get_user(token).json()['user']['bio'])
+
+    def test_only_spaces_is_blank(self):
+        token = self.sign_up().data['user']['token']
+        blank = {'errors': {'password': ["can't be blank"]}}
+
+        response = self.client.post('/api/users', {'user': {
+            'username': 'bob', 'email': 'bob@example.com', 'password': ' ' * 8,
+        }}, format='json')
+        self.assertEqual(response.status_code, 422)
+        self.assertEqual(response.json(), blank)
+
+        response = self.update(token, password=' ' * 8)
+        self.assertEqual(response.status_code, 422)
+        self.assertEqual(response.json(), blank)
+
+    def test_long_enough_with_any_characters(self):
+        token = self.sign_up().data['user']['token']
+        for number, password in enumerate((
+            'bonjour1', '11111111', '\u043f' * 8, '\U0001f600' * 8,
+            'four word pass phrase', 'a' * 64, 'a' * 1000,
+        )):
+            with self.subTest(password=password):
+                name = 'user%d' % number
+                email = name + '@example.com'
+                response = self.client.post('/api/users', {'user': {
+                    'username': name, 'email': email, 'password': password,
+                }}, format='json')
+                self.assertEqual(response.status_code, 201)
+                self.assertEqual(self.log_in(email, password).status_code, 200)
+
+                response = self.update(token, password=password)
+                self.assertEqual(response.status_code, 200)
+                token = response.json()['user']['token']
+                response = self.log_in(password=password)
+                self.assertEqual(response.status_code, 200)
+
+    def test_existing_short_password_still_works(self):
+        # Made without the API, like an account from before the minimum.
+        User.objects.create_user('ann', 'ann@example.com', 'pw')
+
+        response = self.log_in(password='pw')
+        self.assertEqual(response.status_code, 200)
+        response = self.update(
+            response.json()['user']['token'], username='anna', bio='Hi'
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()['user']['bio'], 'Hi')
+        self.assertEqual(self.log_in(password='pw').status_code, 200)
 
 
 class CurrentUserTests(AuthenticationTestCase):

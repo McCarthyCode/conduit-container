@@ -1,13 +1,14 @@
 from django.core.validators import (
-    EmailValidator, MaxLengthValidator, URLValidator
+    EmailValidator, MaxLengthValidator, MinLengthValidator, URLValidator
 )
 from rest_framework.validators import UniqueValidator
 
 BLANK = "can't be blank"
 INVALID = 'is invalid'
 TAKEN = 'has already been taken'
-# The spec has no message for this one.
+# The spec has no messages for these two.
 TOO_LONG = 'is too long (maximum is %(limit_value)d characters)'
+TOO_SHORT = 'is too short (minimum is %(limit_value)d characters)'
 
 
 class SpecErrorMessagesMixin:
@@ -30,5 +31,7 @@ class SpecErrorMessagesMixin:
                     validator.message = INVALID
                 elif isinstance(validator, MaxLengthValidator):
                     validator.message = TOO_LONG
+                elif isinstance(validator, MinLengthValidator):
+                    validator.message = TOO_SHORT
 
         return fields
