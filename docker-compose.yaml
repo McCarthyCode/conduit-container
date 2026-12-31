@@ -1,8 +1,6 @@
-version: "3.9"
-
 services:
   backend:
-    image: ghcr.io/behrouzrajaei/conduit-backend:${VERSION}
+    image: ghcr.io/mccarthycode/conduit-backend:${VERSION}
     container_name: conduit-backend
     env_file:
       - .env
@@ -12,7 +10,7 @@ services:
       - db
 
   frontend:
-    image: ghcr.io/behrouzrajaei/conduit-frontend:${VERSION}
+    image: ghcr.io/mccarthycode/conduit-frontend:${VERSION}
     container_name: conduit-frontend
     env_file:
       - .env

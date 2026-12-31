@@ -31,20 +31,20 @@ jobs:
       # Build & push backend image with SHA
       - name: Build and push backend image
         run: |
-          docker build -t ghcr.io/behrouzrajaei/conduit-backend:${{ env.VERSION }} ./backend
-          docker push ghcr.io/behrouzrajaei/conduit-backend:${{ env.VERSION }}
+          docker build -t ghcr.io/mccarthycode/conduit-backend:${{ env.VERSION }} ./backend
+          docker push ghcr.io/mccarthycode/conduit-backend:${{ env.VERSION }}
           # Optional: tag latest for local/dev testing
-          docker tag ghcr.io/behrouzrajaei/conduit-backend:${{ env.VERSION }} ghcr.io/behrouzrajaei/conduit-backend:latest
-          docker push ghcr.io/behrouzrajaei/conduit-backend:latest
+          docker tag ghcr.io/mccarthycode/conduit-backend:${{ env.VERSION }} ghcr.io/mccarthycode/conduit-backend:latest
+          docker push ghcr.io/mccarthycode/conduit-backend:latest
 
       # Build & push frontend image with SHA
       - name: Build and push frontend image
         run: |
-          docker build -t ghcr.io/behrouzrajaei/conduit-frontend:${{ env.VERSION }} ./frontend
-          docker push ghcr.io/behrouzrajaei/conduit-frontend:${{ env.VERSION }}
+          docker build -t ghcr.io/mccarthycode/conduit-frontend:${{ env.VERSION }} ./frontend
+          docker push ghcr.io/mccarthycode/conduit-frontend:${{ env.VERSION }}
           # Optional: tag latest for local/dev testing
-          docker tag ghcr.io/behrouzrajaei/conduit-frontend:${{ env.VERSION }} ghcr.io/behrouzrajaei/conduit-frontend:latest
-          docker push ghcr.io/behrouzrajaei/conduit-frontend:latest
+          docker tag ghcr.io/mccarthycode/conduit-frontend:${{ env.VERSION }} ghcr.io/mccarthycode/conduit-frontend:latest
+          docker push ghcr.io/mccarthycode/conduit-frontend:latest
 
       # Create .env file with SHA commit version
       - name: Create .env file

@@ -1,5 +1,7 @@
 # Conduit – Dockerized RealWorld Application
 
+> **Note:** This is [McCarthyCode](https://github.com/McCarthyCode)'s fork of [behrouzRajaei/conduit-container](https://github.com/behrouzRajaei/conduit-container).
+
 A fully dockerized implementation of the RealWorld / Conduit application using Django (REST Framework) for the backend and Angular for the frontend. The project follows a modular architecture and is designed to be deployed easily using Docker, Docker Compose, and automatic GitHub Actions deployment.
 ---
 
@@ -45,7 +47,7 @@ No local Python, Node.js, or database installation is required.
 - Clone the repository:
 
 ```bash
-git clone git@github.com:behrouzRajaei/conduit-container.git
+git clone git@github.com:McCarthyCode/conduit-container.git
 cd conduit-container
 ```
 

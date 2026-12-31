@@ -48,3 +48,7 @@ yarn-error.log*
 # =====================
 Thumbs.db
 
+# =====================
+# Local agent instructions
+# =====================
+CLAUDE.md
