@@ -136,6 +136,26 @@ And persisted to a file:
 ```bash
 docker logs conduit-backend > backend-logs.txt
 ```
+
+### Database
+
+Only the other containers can reach PostgreSQL, at `db:5432`. To open a `psql` prompt in the database container:
+
+```bash
+docker compose exec db sh -c 'psql -U "$POSTGRES_USER" "$POSTGRES_DB"'
+```
+
+To connect with a tool on the same machine, create a `docker-compose.override.yml` next to `docker-compose.yaml`. Compose reads it automatically, and Git ignores it:
+
+```yaml
+services:
+  db:
+    ports:
+      - "127.0.0.1:5432:5432"
+```
+
+Run `docker compose up -d`, then connect to `127.0.0.1:5432` with the database name, user and password from `.env`. If port 5432 is already in use, change the first `5432` to a free port and connect to that one.
+
 ---
 
 ## 5. Security & Secrets
