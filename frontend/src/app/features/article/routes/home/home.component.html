@@ -15,7 +15,8 @@
               <a
                 class="nav-link"
                 [ngClass]="{ active: listConfig.type === 'feed' }"
-                (click)="setListTo('feed')"
+                routerLink="/"
+                [queryParams]="{ feed: 'following' }"
               >
                 Your Feed
               </a>
@@ -26,7 +27,7 @@
                 [ngClass]="{
                   active: listConfig.type === 'all' && !listConfig.filters.tag
                 }"
-                (click)="setListTo('all')"
+                routerLink="/"
               >
                 Global Feed
               </a>
@@ -48,10 +49,7 @@
 
           <div class="tag-list">
             @for (tag of tags; track tag) {
-              <a
-                class="tag-default tag-pill"
-                (click)="setListTo('all', { tag: tag })"
-              >
+              <a class="tag-default tag-pill" (click)="filterByTag(tag)">
                 {{ tag }}
               </a>
             }

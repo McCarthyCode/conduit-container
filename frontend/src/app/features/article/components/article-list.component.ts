@@ -6,6 +6,7 @@ import { ArticlePreviewComponent } from "./article-preview.component";
 import { NgClass, NgForOf, NgIf } from "@angular/common";
 import { LoadingState } from "../../../core/models/loading-state.model";
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
+import { Subscription } from "rxjs";
 
 @Component({
   selector: "app-article-list",
@@ -53,6 +54,7 @@ export class ArticleListComponent {
   loading = LoadingState.NOT_LOADED;
   LoadingState = LoadingState;
   destroyRef = inject(DestroyRef);
+  private request?: Subscription;
 
   @Input() limit!: number;
   @Input()
@@ -81,7 +83,9 @@ export class ArticleListComponent {
       this.query.filters.offset = this.limit * (this.currentPage - 1);
     }
 
-    this.articlesService
+    // Drop the previous request, so a late answer can't replace this list.
+    this.request?.unsubscribe();
+    this.request = this.articlesService
       .query(this.query)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((data) => {
