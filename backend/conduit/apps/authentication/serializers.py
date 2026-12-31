@@ -88,6 +88,7 @@ class UserSerializer(UserModelSerializer):
         # Stored as a hash, so the parent can't save it like other fields.
         if 'password' in validated_data:
             instance.set_password(validated_data.pop('password'))
+            instance.keep_session()
 
         user = super().update(instance, validated_data)
 

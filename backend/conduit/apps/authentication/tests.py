@@ -1,3 +1,4 @@
+import io
 import os
 from unittest import mock
 
@@ -379,15 +380,26 @@ class CurrentUserTests(AuthenticationTestCase):
         self.assertEqual(self.client.get('/api/user').status_code, 401)
 
     def test_invalid_tokens(self):
-        user_id = User.objects.get().pk
         key = settings.SECRET_KEY
+        valid = jwt.decode(self.token, key, algorithms=['HS256'])
+        user_id = valid['id']
+        old = {name: valid[name] for name in ('id', 'exp')}
         tokens = {
             'placeholder': 'dummy-token',
             'not utf-8': '\xff',
-            'wrong key': jwt.encode({'id': user_id}, 'other').decode(),
-            'expired': jwt.encode({'id': user_id, 'exp': 1}, key).decode(),
+            'wrong key': jwt.encode(valid, 'other').decode(),
+            'expired': jwt.encode(dict(valid, exp=1), key).decode(),
             'no id': jwt.encode({}, key).decode(),
-            'unknown user': jwt.encode({'id': user_id + 1}, key).decode(),
+            'unknown user': jwt.encode(
+                dict(valid, id=user_id + 1), key
+            ).decode(),
+            'from before sessions': jwt.encode(old, key).decode(),
+            'null session': jwt.encode(
+                dict(valid, session=None), key
+            ).decode(),
+            'wrong session': jwt.encode(
+                dict(valid, session='\xe9'), key
+            ).decode(),
         }
         for name, token in tokens.items():
             with self.subTest(name):
@@ -400,6 +412,117 @@ class CurrentUserTests(AuthenticationTestCase):
 
         self.assertEqual(self.get_user(self.token).status_code, 401)
         self.assertEqual(self.log_in().status_code, 401)
+
+
+class SessionTests(AuthenticationTestCase):
+    def setUp(self):
+        self.token = self.sign_up().data['user']['token']
+        self.other = self.log_in().data['user']['token']
+
+    def update(self, token=None, **fields):
+        response = self.client.put(
+            '/api/user', {'user': fields}, format='json',
+            HTTP_AUTHORIZATION='Token ' + (token or self.token)
+        )
+        self.assertEqual(response.status_code, 200)
+        return response.data['user']['token']
+
+    def assertSignedIn(self, *tokens):
+        for token in tokens:
+            self.assertEqual(self.get_user(token).status_code, 200)
+
+    def assertSignedOut(self, *tokens):
+        refused = self.get_user('dummy-token')
+        for token in tokens:
+            response = self.get_user(token)
+            self.assertEqual(response.status_code, 401)
+            self.assertEqual(response.json(), refused.json())
+            self.assertEqual(
+                response['WWW-Authenticate'], refused['WWW-Authenticate']
+            )
+
+    def test_new_password_ends_every_other_session(self):
+        bob = self.sign_up('bob', 'bob@example.com').data['user']['token']
+        new = self.update(password='new-password')
+
+        self.assertSignedOut(self.other)
+        self.assertSignedIn(self.token, new, bob)
+        signed_in = self.log_in(password='new-password').data['user']['token']
+        self.assertSignedIn(new, signed_in)
+
+    def test_ended_session_is_refused_on_public_pages_too(self):
+        self.update(password='new-password')
+        response = self.client.get(
+            '/api/articles', HTTP_AUTHORIZATION='Token ' + self.other
+        )
+        self.assertEqual(response.status_code, 401)
+
+    def test_same_password_ends_every_other_session(self):
+        new = self.update(password=self.password)
+        self.assertSignedOut(self.other)
+        self.assertSignedIn(self.token, new)
+
+    def test_one_token_can_change_the_password_twice(self):
+        first = self.update(password='new-password-1')
+        second = self.update(password='new-password-2')
+        self.assertSignedOut(self.other)
+        self.assertSignedIn(self.token, first, second)
+
+        third = self.update(second, password='new-password-3')
+        self.assertSignedIn(self.token, first, second, third)
+
+    def test_next_change_on_another_device_ends_the_kept_session(self):
+        first = self.update(password='new-password-1')
+        other = self.log_in(password='new-password-1').data['user']['token']
+        self.assertSignedIn(self.token, first, other)
+
+        new = self.update(other, password='new-password-2')
+        self.assertSignedOut(self.token, first)
+        self.assertSignedIn(other, new)
+
+    def test_other_settings_do_not_revive_a_session(self):
+        first = self.update(password='new-password-1')
+        other = self.log_in(password='new-password-1').data['user']['token']
+        self.update(other, bio='Hi')
+        self.assertSignedIn(self.token, first, other)
+        self.assertSignedOut(self.other)
+
+    def test_other_settings_end_no_session(self):
+        new = self.update(
+            username='anna', email='anna@example.com', bio='Hi',
+            image='https://example.com/a.png'
+        )
+        self.assertSignedIn(self.token, self.other, new)
+
+    def test_signing_in_ends_no_session(self):
+        new = self.log_in().data['user']['token']
+        self.log_in(password='wrong')
+        self.assertSignedIn(self.token, self.other, new)
+
+    def test_password_set_outside_the_api_ends_every_session(self):
+        new = self.update(password='new-password')
+        with mock.patch('getpass.getpass', return_value='Chang3d-by-hand'):
+            call_command(
+                'changepassword', 'ann@example.com', stdout=io.StringIO()
+            )
+        self.assertSignedOut(self.token, self.other, new)
+
+        token = self.log_in(password='Chang3d-by-hand').data['user']['token']
+        self.assertSignedIn(token)
+        user = User.objects.get()
+        user.set_password('from-the-shell')
+        user.save()
+        self.assertSignedOut(token)
+
+    def test_token_does_not_hold_the_password_hash(self):
+        user = User.objects.get()
+        payload = jwt.decode(
+            self.token, settings.SECRET_KEY, algorithms=['HS256']
+        )
+        self.assertEqual(set(payload), {'id', 'session', 'sid', 'exp'})
+        algorithm, iterations, salt, digest = user.password.split('$')
+        for secret in (user.password, salt, digest):
+            self.assertNotIn(secret, str(payload))
 
 
 class UserModelTests(AuthenticationTestCase):

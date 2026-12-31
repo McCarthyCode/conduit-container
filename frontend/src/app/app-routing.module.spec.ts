@@ -28,10 +28,12 @@ describe("Route guards", () => {
   }
 
   for (const url of ["/settings", "/editor", "/editor/a-slug"]) {
-    it(`opens ${url} only when signed in`, async () => {
-      expect(await router.navigateByUrl(url)).toBeFalse();
+    it(`opens ${url} when signed in, or else the sign-in page`, async () => {
+      await router.navigateByUrl(url);
+      expect(router.url).toBe("/login");
       signIn();
       expect(await router.navigateByUrl(url)).toBeTrue();
+      expect(router.url).toBe(url);
     });
   }
 

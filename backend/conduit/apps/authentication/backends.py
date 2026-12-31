@@ -97,8 +97,16 @@ class JWTAuthentication(authentication.BaseAuthentication):
             msg = 'No user matching this token was found.'
             raise exceptions.AuthenticationFailed(msg)
 
+        # The password has changed since this token was issued, or the token is
+        # from a release that didn't tie it to the password.
+        if not user.accepts_token(payload):
+            msg = 'Invalid authentication. Could not decode token.'
+            raise exceptions.AuthenticationFailed(msg)
+
         if not user.is_active:
             msg = 'This user has been deactivated.'
             raise exceptions.AuthenticationFailed(msg)
+
+        user.session_id = payload.get('sid')
 
         return (user, token)
