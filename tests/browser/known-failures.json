@@ -1,0 +1,160 @@
+{
+  "tests": 140,
+  "knownFailures": [
+    {
+      "test": "auth.spec.ts › Authentication › should handle invalid token on page reload gracefully",
+      "issue": 94
+    },
+    {
+      "test": "comments.spec.ts › Comments › should require login to post comment",
+      "issue": 92
+    },
+    {
+      "test": "error-handling.spec.ts › Error Handling - 403 Forbidden › should handle 403 when deleting another users comment",
+      "issue": 82
+    },
+    {
+      "test": "error-handling.spec.ts › Error Handling - 500 Internal Server Error › should handle 500 on user profile load",
+      "issue": 80
+    },
+    {
+      "test": "error-handling.spec.ts › Error Handling - 500 Internal Server Error › should handle network error on user profile load",
+      "issue": 80
+    },
+    {
+      "test": "error-handling.spec.ts › Error Handling - 500 Internal Server Error › should handle 500 on article detail load",
+      "issue": 80
+    },
+    {
+      "test": "error-handling.spec.ts › Error Handling - 500 Internal Server Error › should handle network error on article detail load",
+      "issue": 80
+    },
+    {
+      "test": "error-handling.spec.ts › Error Handling - Network Errors › should show error message on settings form when network fails",
+      "issue": 81
+    },
+    {
+      "test": "error-handling.spec.ts › Error Handling - Network Errors › should show error message on login form when network fails",
+      "issue": 81
+    },
+    {
+      "test": "error-handling.spec.ts › Error Handling - Network Errors › should show error message on register form when network fails",
+      "issue": 81
+    },
+    {
+      "test": "error-handling.spec.ts › Error Handling - Network Errors › should show error message on create article form when network fails",
+      "issue": 81
+    },
+    {
+      "test": "error-handling.spec.ts › Error Handling - Network Errors › should show error message on update article form when network fails",
+      "issue": 81
+    },
+    {
+      "test": "error-handling.spec.ts › Error Handling - Network Errors › should show error message when adding comment fails due to network",
+      "issue": 81
+    },
+    {
+      "test": "error-handling.spec.ts › Error Handling - Edge Cases › should handle 404 for non-existent article",
+      "issue": 80
+    },
+    {
+      "test": "error-handling.spec.ts › Error Handling - Edge Cases › should handle 404 for non-existent profile",
+      "issue": 80
+    },
+    {
+      "test": "navigation.spec.ts › Navigation and Filtering › should paginate articles",
+      "issue": 70
+    },
+    {
+      "test": "null-fields.spec.ts › Null/Empty Image and Bio Handling › setting image should display custom avatar on profile page",
+      "issue": 95
+    },
+    {
+      "test": "settings.spec.ts › Settings - Profile Updates › should update bio only",
+      "issue": 94
+    },
+    {
+      "test": "settings.spec.ts › Settings - Profile Updates › should update image only",
+      "issue": 94
+    },
+    {
+      "test": "settings.spec.ts › Settings - Profile Updates › should update bio and image together",
+      "issue": 94
+    },
+    {
+      "test": "settings.spec.ts › Settings - Profile Updates › should allow navigation to settings again after update",
+      "issue": 94
+    },
+    {
+      "test": "url-navigation.spec.ts › URL-based Navigation (Realworld Issue #691) › /tag/:tag should filter by tag",
+      "issue": 70
+    },
+    {
+      "test": "url-navigation.spec.ts › Pagination › pagination should update URL with ?page=N",
+      "issue": 70
+    },
+    {
+      "test": "url-navigation.spec.ts › Pagination › should load correct page when navigating directly to ?page=N",
+      "issue": 70
+    },
+    {
+      "test": "url-navigation.spec.ts › Pagination › pagination should work with /tag/:tag",
+      "issue": 70
+    },
+    {
+      "test": "url-navigation.spec.ts › Pagination › page should reset when switching feeds",
+      "issue": 70
+    },
+    {
+      "test": "url-navigation.spec.ts › Pagination › tag pagination shows correct articles per page",
+      "issue": 70
+    },
+    {
+      "test": "user-fetch-errors.spec.ts › User Fetch Errors on App Initialization - 4XX (should logout) › should handle 400 Bad Request on /api/user",
+      "issue": 93,
+      "unreliable": "Passes without checking anything until the app has the debug interface (#94). After that it fails, unless the API has refused the test's made-up token on another request first."
+    },
+    {
+      "test": "user-fetch-errors.spec.ts › User Fetch Errors on App Initialization - 4XX (should logout) › should handle 403 Forbidden on /api/user",
+      "issue": 93,
+      "unreliable": "Passes without checking anything until the app has the debug interface (#94). After that it fails, unless the API has refused the test's made-up token on another request first."
+    },
+    {
+      "test": "user-fetch-errors.spec.ts › User Fetch Errors on App Initialization - 4XX (should logout) › should handle 404 Not Found on /api/user",
+      "issue": 93,
+      "unreliable": "Passes without checking anything until the app has the debug interface (#94). After that it fails, unless the API has refused the test's made-up token on another request first."
+    },
+    {
+      "test": "user-fetch-errors.spec.ts › User Fetch Errors on App Initialization - 4XX (should logout) › should handle 401 Unauthorized on /api/user",
+      "issue": 94
+    },
+    {
+      "test": "user-fetch-errors.spec.ts › User Fetch Errors on App Initialization - 5XX (should enter unavailable mode) › should handle 500 Internal Server Error on /api/user",
+      "issue": 93
+    },
+    {
+      "test": "user-fetch-errors.spec.ts › User Fetch Errors on App Initialization - 5XX (should enter unavailable mode) › should allow browsing app in unavailable mode and persist token across reloads",
+      "issue": 93
+    },
+    {
+      "test": "user-fetch-errors.spec.ts › User Fetch Errors on App Initialization - 5XX (should enter unavailable mode) › should handle network timeout on /api/user",
+      "issue": 93
+    },
+    {
+      "test": "user-fetch-errors.spec.ts › User Fetch Errors on App Initialization - 5XX (should enter unavailable mode) › should handle network failure on /api/user",
+      "issue": 93
+    },
+    {
+      "test": "user-fetch-errors.spec.ts › User Fetch Errors on App Initialization - 5XX (should enter unavailable mode) › should handle malformed JSON on /api/user",
+      "issue": 93
+    },
+    {
+      "test": "xss-security.spec.ts › @security XSS Security - Image URL Injection (Direct API) › should prevent XSS via javascript protocol in src",
+      "issue": 49
+    },
+    {
+      "test": "xss-security.spec.ts › @security XSS Security - Image URL Injection (Direct API) › should prevent XSS via data URI with script",
+      "issue": 49
+    }
+  ]
+}

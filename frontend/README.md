@@ -39,10 +39,10 @@ Run `ng build` to build the project. The build artifacts will be stored in the `
 
 Run `npm test`. It runs every `*.spec.ts` file once in headless Chrome, then exits. Set `CHROME_BIN` if Chrome isn't found. To rerun the tests on every change, use `npm test -- --watch`.
 
-With only Docker installed, run this from the root of the repository. It installs Chromium and the dependencies inside a temporary container, and leaves your files alone:
+With only Docker installed, run this from the root of the repository. CI runs the same command, which is described in [tests/README.md](../tests/README.md):
 
 ```bash
-docker run --rm -v "$PWD/frontend:/src:ro" -e CHROME_BIN=/usr/bin/chromium node:18-alpine sh -c "apk add --no-cache chromium && cp -r /src /app && cd /app && npm ci && npm test"
+tests/run.sh frontend
 ```
 
 ## Functionality overview

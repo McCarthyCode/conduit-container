@@ -1,0 +1,78 @@
+# The stack that run.sh tests. It is separate from ../docker-compose.yaml: it has
+# its own empty database, publishes no ports and is deleted after each run.
+#
+# The images are pinned by digest. The tag only says which version that is.
+services:
+  db:
+    # Keep the version in step with ../docker-compose.yaml.
+    image: postgres:9.6@sha256:caddd35b05cdd56c614ab1f674e63be778e0abdf54e71a7507ff3e28d4902698
+    environment: &database
+      POSTGRES_DB: conduit
+      POSTGRES_USER: conduit
+      POSTGRES_PASSWORD: conduit
+    tmpfs: /var/lib/postgresql/data
+    healthcheck:
+      # Over TCP, because the server answers on its socket before it is ready.
+      test: pg_isready --host 127.0.0.1 --username conduit
+      interval: 1s
+      retries: 60
+
+  backend:
+    image: ${BACKEND_IMAGE:-unset}
+    environment:
+      <<: *database
+      DJANGO_SECRET_KEY:
+      DJANGO_ALLOWED_HOSTS: 127.0.0.1,backend,api.realworld.show
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: wget -q -O /dev/null http://127.0.0.1:8000/api/tags
+      interval: 1s
+      retries: 60
+
+  frontend:
+    image: ${FRONTEND_IMAGE:-unset}
+    depends_on:
+      backend:
+        condition: service_healthy
+
+  # Answers as the public demo API, whose address the browser tests contain. It
+  # makes its own certificate when it starts.
+  gateway:
+    image: caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+    command: caddy reverse-proxy --from https://api.realworld.show --to frontend:80 --internal-certs
+    depends_on: [frontend]
+    networks:
+      default:
+        aliases: [api.realworld.show]
+    healthcheck:
+      test: wget -q -O /dev/null --no-check-certificate https://api.realworld.show/api/tags
+      interval: 1s
+      retries: 60
+
+  hurl:
+    profiles: [runner]
+    image: ghcr.io/orange-opensource/hurl:8.1.0@sha256:f8aed33658ba793ed53c5a5b2e57cadd9ec9322c8b56c550652c1f4cbaa241c5
+    working_dir: /suite
+    volumes:
+      - ${REALWORLD_DIR:-.}/specs/api/hurl:/suite:ro
+
+  browser:
+    profiles: [runner]
+    image: ${BROWSER_IMAGE:-unset}
+    init: true
+    ipc: host   # Chromium can run out of shared memory without it
+    user: ${RUN_AS:-}
+    environment:
+      HOME: /tmp
+      PARTIAL_RUN:
+      GITHUB_ACTIONS:
+    volumes:
+      - ${REALWORLD_DIR:-.}/specs/e2e:/work/e2e:ro
+      - ${RESULTS_DIR:-.}:/results
+
+networks:
+  default:
+    # No route out, so no test can reach the public demo API or anything else.
+    internal: true

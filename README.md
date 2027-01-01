@@ -1,6 +1,7 @@
 # Conduit – RealWorld Application
 
 [![CI](https://img.shields.io/github/actions/workflow/status/McCarthyCode/conduit-container/ci.yml?label=CI)](https://github.com/McCarthyCode/conduit-container/actions/workflows/ci.yml)
+[![Tests](https://img.shields.io/github/actions/workflow/status/McCarthyCode/conduit-container/tests.yml?label=tests)](https://github.com/McCarthyCode/conduit-container/actions/workflows/tests.yml)
 [![release](https://img.shields.io/github/actions/workflow/status/McCarthyCode/conduit-container/release.yml?branch=main&label=release)](https://github.com/McCarthyCode/conduit-container/actions/workflows/release.yml)
 [![latest](https://img.shields.io/github/v/release/McCarthyCode/conduit-container?sort=semver&label=latest)](https://github.com/McCarthyCode/conduit-container/releases/latest)
 [![license](https://img.shields.io/badge/license-MIT-blue)](#11-license)
@@ -234,6 +235,8 @@ Steps:
 5. Open a Pull Request
 
 Follow existing code style and conventions.
+
+Every Pull Request to `main` runs the unit tests and the [RealWorld](https://github.com/realworld-apps/realworld) test suites. To run them yourself, see [tests/README.md](tests/README.md).
 
 ## 9. Automatic Deployment
 

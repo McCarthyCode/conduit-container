@@ -1,0 +1,107 @@
+# Runs the four test suites on every PR to main, with the same commands as
+# locally. tests/README.md describes the suites.
+#
+# All four jobs run on every PR, so that they can become required checks. A job
+# whose suite the PR can't affect skips it and passes. A filter on the workflow
+# or the job would leave a required check pending forever.
+# Read-only: no job writes to the repo, logs in to a registry or uses a secret.
+name: Tests
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions: {}
+
+# Only the newest commit of a PR matters.
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    name: Run the ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read   # check out the code
+    strategy:
+      fail-fast: false
+      matrix:
+        # folders: the parts of the app that the suite runs against.
+        include:
+          - { suite: backend, name: backend unit tests, folders: backend }
+          - { suite: frontend, name: frontend unit tests, folders: frontend }
+          - { suite: api, name: RealWorld API tests, folders: backend }
+          - { suite: browser, name: RealWorld browser tests, folders: backend frontend }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 2   # the PR's merge commit and its parents, compared below
+      # Besides the folders of the app, the tests themselves, this file and
+      # .gitattributes (which can change how files are checked out) count.
+      # Markdown doesn't, because no image or test reads it. Any doubt means run.
+      - name: Decide whether to run
+        id: decide
+        env:
+          FOLDERS: ${{ matrix.folders }}
+          NAME: ${{ matrix.name }}
+        run: |
+          set -euo pipefail
+          changed=$RUNNER_TEMP/changed-files
+
+          # HEAD merges the PR into its base, so comparing it with its first
+          # parent, the base, lists everything the PR changes. --no-renames lists
+          # a renamed file at its old path too.
+          run=true
+          if ! git rev-parse --quiet --verify 'HEAD^2^{commit}' >/dev/null; then
+            reason="the checked-out commit isn't the PR's merge commit"
+          elif ! git diff-tree -r -z --name-only --no-renames 'HEAD^1' HEAD >"$changed"; then
+            reason="the changed files couldn't be listed"
+          elif [ ! -s "$changed" ]; then
+            reason="the list of changed files is empty"
+          else
+            run=false
+            reason="this PR changes nothing they test"
+            while IFS= read -r -d '' file; do
+              case $file in
+                .github/workflows/tests.yml|.gitattributes)
+                  run=true
+                  reason="this PR changes $file" ;;
+                *.md) ;;
+                tests/*)
+                  run=true
+                  reason="this PR changes files in tests/" ;;
+                *)
+                  for folder in $FOLDERS; do
+                    if [[ $file == "$folder"/* ]]; then
+                      run=true
+                      reason="this PR changes files in $folder/"
+                    fi
+                  done ;;
+              esac
+            done <"$changed"
+          fi
+
+          echo "run=$run" >>"$GITHUB_OUTPUT"
+          if [ "$run" = true ]; then
+            echo "::notice::Running the $NAME: $reason."
+          else
+            echo "::notice::Skipped the $NAME: $reason."
+          fi
+      # The steps below compare with 'false', so a missing answer means run.
+      - name: Run the tests
+        if: steps.decide.outputs.run != 'false'
+        env:
+          SUITE: ${{ matrix.suite }}
+        run: tests/run.sh "$SUITE"
+      - name: Keep the logs and screenshots of a failed run
+        if: failure() && steps.decide.outputs.run != 'false'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ matrix.suite }}-results
+          path: tests/.results/
+          include-hidden-files: true   # the folder's name starts with a dot
+          if-no-files-found: ignore
+          retention-days: 7
