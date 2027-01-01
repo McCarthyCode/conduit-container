@@ -8,19 +8,30 @@ import { HeaderComponent } from "./core/layout/header.component";
 import { JwtService } from "./core/services/jwt.service";
 import { UserService } from "./core/services/user.service";
 import { exposeDebugInterface } from "./core/debug/debug-interface";
-import { catchError, EMPTY } from "rxjs";
+import { filter, race, take, timer } from "rxjs";
 import { HTTP_INTERCEPTORS, HttpClientModule } from "@angular/common/http";
 import { TokenInterceptor } from "./core/interceptors/token.interceptor";
 import { ErrorInterceptor } from "./core/interceptors/error.interceptor";
 import { SessionInterceptor } from "./core/interceptors/session.interceptor";
 import { ApiInterceptor } from "./core/interceptors/api.interceptor";
 
+/** How long the page may stay blank while the API says who is signed in. */
+const MAX_WAIT = 3000;
+
 export function initAuth(jwtService: JwtService, userService: UserService) {
-  return () =>
-    jwtService.getToken()
-      ? // An error here would stop Angular from starting the app.
-        userService.getCurrentUser().pipe(catchError(() => EMPTY))
-      : EMPTY;
+  return () => {
+    if (!jwtService.getToken()) {
+      return;
+    }
+
+    userService.restoreSession();
+
+    // After that, or a failure, the app starts and shows that it's connecting.
+    return race(
+      userService.authState.pipe(filter((state) => state !== "loading")),
+      timer(MAX_WAIT),
+    ).pipe(take(1));
+  };
 }
 
 @NgModule({

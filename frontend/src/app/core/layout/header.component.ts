@@ -18,5 +18,11 @@ import { DefaultAvatarDirective } from "../../shared/directives/default-avatar.d
   standalone: true,
 })
 export class HeaderComponent {
-  currentUser$ = inject(UserService).currentUser;
+  private readonly userService = inject(UserService);
+  currentUser$ = this.userService.currentUser;
+  isConnecting$ = this.userService.isConnecting;
+
+  reconnect(): void {
+    this.userService.reconnect();
+  }
 }

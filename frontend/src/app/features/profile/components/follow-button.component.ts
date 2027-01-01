@@ -7,7 +7,7 @@ import {
   Output,
 } from "@angular/core";
 import { Router } from "@angular/router";
-import { switchMap } from "rxjs/operators";
+import { switchMap, take } from "rxjs/operators";
 import { EMPTY } from "rxjs";
 import { ProfileService } from "../services/profile.service";
 import { UserService } from "../../../core/services/user.service";
@@ -48,12 +48,18 @@ export class FollowButtonComponent {
   ) {}
 
   toggleFollowing(): void {
+    // While connecting, the first click waits for the answer.
+    if (this.isSubmitting) {
+      return;
+    }
     this.isSubmitting = true;
 
-    this.userService.isAuthenticated
+    this.userService.confirmedAuth
       .pipe(
+        take(1),
         switchMap((isAuthenticated: boolean) => {
           if (!isAuthenticated) {
+            this.isSubmitting = false;
             void this.router.navigate(["/login"]);
             return EMPTY;
           }

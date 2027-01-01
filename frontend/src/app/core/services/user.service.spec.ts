@@ -3,7 +3,7 @@ import {
   HttpClientTestingModule,
   HttpTestingController,
 } from "@angular/common/http/testing";
-import { TestBed } from "@angular/core/testing";
+import { fakeAsync, TestBed, tick } from "@angular/core/testing";
 import { Router } from "@angular/router";
 import { ErrorInterceptor } from "../interceptors/error.interceptor";
 import { User } from "../models/user.model";
@@ -108,16 +108,18 @@ describe("UserService", () => {
     expectSignedIn(ann);
   });
 
-  it("signs the user out and deletes the token on a 401", () => {
-    service.setAuth(ann);
-    service.getCurrentUser().subscribe({ error: () => {} });
-    http
-      .expectOne("/user")
-      .flush({ errors: {} }, { status: 401, statusText: "Unauthorized" });
+  for (const status of [400, 401, 403, 404, 422]) {
+    it(`signs the user out and deletes the token on a ${status}`, () => {
+      service.setAuth(ann);
+      service.getCurrentUser().subscribe({ error: () => {} });
+      http
+        .expectOne("/user")
+        .flush({ errors: {} }, { status, statusText: "Error" });
 
-    expectSignedOut();
-    expect(savedToken()).toBeNull();
-  });
+      expectSignedOut();
+      expect(savedToken()).toBeNull();
+    });
+  }
 
   it("keeps the token when the current user fails to load for now", () => {
     service.setAuth(ann);
@@ -197,6 +199,117 @@ describe("UserService", () => {
 
       expect(authStates).toEqual(["unauthenticated", "authenticated"]);
     });
+  });
+
+  describe("restoreSession", () => {
+    const unavailable = { status: 502, statusText: "Bad Gateway" };
+    const refused = { status: 401, statusText: "Unauthorized" };
+    const bob: User = { ...ann, username: "bob", token: "bob-token" };
+    let isConnecting: boolean;
+    const check = () => http.expectOne("/user");
+
+    beforeEach(() => {
+      service.isConnecting.subscribe((value) => (isConnecting = value));
+      localStorage.setItem("jwtToken", "saved");
+      service.restoreSession();
+    });
+
+    it("keeps asking until the API says who the user is", fakeAsync(() => {
+      for (const seconds of [2, 4, 8, 16, 30, 30]) {
+        check().flush("", unavailable);
+        expect(isConnecting).toBeTrue();
+        expect(savedToken()).toBe("saved");
+
+        tick(seconds * 1000 - 1);
+        http.expectNone("/user");
+        tick(1);
+      }
+      check().flush({ user: ann });
+
+      expectSignedIn(ann);
+      expect(isConnecting).toBeFalse();
+      tick(60_000);
+    }));
+
+    it("asks again after an answer that can't be read", fakeAsync(() => {
+      check().flush(null);
+      expect(isConnecting).toBeTrue();
+      expect(savedToken()).toBe("saved");
+
+      tick(2000);
+      check().flush({ user: ann });
+      expectSignedIn(ann);
+    }));
+
+    it("stops when the API refuses the token", fakeAsync(() => {
+      check().flush("", unavailable);
+      tick(2000);
+      check().flush("", refused);
+
+      expectSignedOut();
+      expect(savedToken()).toBeNull();
+      expect(isConnecting).toBeFalse();
+      tick(60_000);
+    }));
+
+    it("asks at once when told to", fakeAsync(() => {
+      check().flush("", unavailable);
+      service.reconnect();
+      check().flush({ user: ann });
+
+      expectSignedIn(ann);
+      service.reconnect();
+      tick(60_000);
+    }));
+
+    it("stops when the user signs in with the form", fakeAsync(() => {
+      check().flush("", unavailable);
+      service.login({ email: bob.email, password: "secret" }).subscribe();
+      http.expectOne("/users/login").flush({ user: bob });
+
+      tick(60_000);
+      expectSignedIn(bob);
+    }));
+
+    for (const [name, answer] of [
+      ["the old user", [{ user: ann }]],
+      ["a refusal", ["", refused]],
+      ["a failure", ["", unavailable]],
+    ] as const) {
+      it(`ignores ${name} that comes after a sign-in`, fakeAsync(() => {
+        const late = check();
+        service.setAuth(bob);
+        late.flush(...(answer as [any, any]));
+
+        tick(60_000);
+        expectSignedIn(bob);
+        expect(authStates.at(-1)).toBe("authenticated");
+      }));
+    }
+
+    it("asks about the token that another tab saved since", fakeAsync(() => {
+      const late = check();
+      localStorage.setItem("jwtToken", bob.token);
+      late.flush({ user: ann });
+      expectSignedOut();
+      expect(savedToken()).toBe(bob.token);
+
+      tick(2000);
+      check().flush({ user: bob });
+      expectSignedIn(bob);
+    }));
+
+    it("doesn't sign in again after another tab has signed out", fakeAsync(() => {
+      const late = check();
+      localStorage.clear();
+      late.flush({ user: ann });
+      tick(2000);
+      check().flush("", refused);
+
+      expectSignedOut();
+      expect(savedToken()).toBeNull();
+      expect(isConnecting).toBeFalse();
+    }));
   });
 
   it("publishes the updated user and saves the new token", () => {

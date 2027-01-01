@@ -10,11 +10,14 @@ import { Router } from "@angular/router";
 import { EMPTY, Observable, throwError } from "rxjs";
 import { catchError } from "rxjs/operators";
 import { JwtService } from "../services/jwt.service";
-import { UserService } from "../services/user.service";
+import { USER_CHECK, UserService } from "../services/user.service";
 
 /**
  * Signs the user out and opens the sign-in page when the API refuses the
  * token, for example after the password was changed on another device.
+ *
+ * Until the API has said who the user is, only the user check decides about the
+ * saved token. Other requests then do without a token that the API refuses.
  */
 @Injectable({ providedIn: "root" })
 export class SessionInterceptor implements HttpInterceptor {
@@ -38,8 +41,16 @@ export class SessionInterceptor implements HttpInterceptor {
         // Another tab may have signed in, or changed the password, since.
         const replaced = savedToken !== null && savedToken !== token;
 
-        // At startup no page is open yet, and getCurrentUser() signs out.
-        if (!refused || replaced || !this.router.navigated) {
+        if (refused && !this.userService.hasUser()) {
+          return req.headers.has("Authorization") &&
+            !req.context.get(USER_CHECK)
+            ? next.handle(
+                req.clone({ headers: req.headers.delete("Authorization") }),
+              )
+            : throwError(() => err);
+        }
+
+        if (!refused || replaced) {
           return throwError(() => err);
         }
 

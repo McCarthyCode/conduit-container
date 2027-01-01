@@ -1,16 +1,34 @@
 import { Injectable } from "@angular/core";
-import { Observable, BehaviorSubject } from "rxjs";
+import { BehaviorSubject, defer, Observable, Subject, timer } from "rxjs";
 import { JwtService } from "./jwt.service";
-import { map, distinctUntilChanged, tap, shareReplay } from "rxjs/operators";
+import {
+  distinctUntilChanged,
+  filter,
+  map,
+  retry,
+  shareReplay,
+  skip,
+  startWith,
+  switchMap,
+  takeUntil,
+  tap,
+} from "rxjs/operators";
 import {
   HttpClient,
   HttpContext,
+  HttpContextToken,
   HttpErrorResponse,
 } from "@angular/common/http";
 import { AuthState } from "../models/auth-state.model";
 import { User } from "../models/user.model";
 import { FULL_ERROR } from "../interceptors/error.interceptor";
 import { Router } from "@angular/router";
+
+/** Set on the request that asks whose token is saved. */
+export const USER_CHECK = new HttpContextToken(() => false);
+
+/** Seconds to wait before asking again. The last one repeats. */
+const RETRY_DELAYS = [2, 4, 8, 16, 30];
 
 @Injectable({ providedIn: "root" })
 export class UserService {
@@ -25,6 +43,20 @@ export class UserService {
   public authState = this.authStateSubject
     .asObservable()
     .pipe(distinctUntilChanged());
+
+  /** Whether a token is saved, but the API hasn't said yet whose it is. */
+  public isConnecting = this.authState.pipe(
+    map((state) => state === "loading" || state === "unavailable"),
+    distinctUntilChanged(),
+  );
+
+  /** Like isAuthenticated, but waits for the answer while connecting. */
+  public confirmedAuth = this.authState.pipe(
+    filter((state) => state === "authenticated" || state === "unauthenticated"),
+    map((state) => state === "authenticated"),
+  );
+
+  private retryNow = new Subject<void>();
 
   constructor(
     private readonly http: HttpClient,
@@ -59,23 +91,65 @@ export class UserService {
     void this.router.navigate(["/"]);
   }
 
+  /** Signs in with the saved token. Asks the API until it says whose it is. */
+  restoreSession(): void {
+    // Skip the state from before the first request.
+    const settled = this.confirmedAuth.pipe(skip(1));
+
+    this.retryNow
+      .pipe(
+        startWith(undefined),
+        switchMap(() =>
+          defer(() => this.getCurrentUser()).pipe(
+            retry({
+              delay: (_, attempt) =>
+                timer(1000 * (RETRY_DELAYS[attempt - 1] ?? RETRY_DELAYS.at(-1)!)),
+            }),
+          ),
+        ),
+        takeUntil(settled),
+      )
+      .subscribe();
+  }
+
+  /** Asks again at once, rather than after the current delay. */
+  reconnect(): void {
+    this.retryNow.next();
+  }
+
+  /** Whether the API has said who is signed in. */
+  hasUser(): boolean {
+    return this.currentUserSubject.value !== null;
+  }
+
   getCurrentUser(): Observable<{ user: User }> {
-    const context = new HttpContext().set(FULL_ERROR, true);
+    const context = new HttpContext()
+      .set(FULL_ERROR, true)
+      .set(USER_CHECK, true);
     const token = this.jwtService.getToken();
 
     return this.http.get<{ user: User }>("/user", { context }).pipe(
       tap({
         subscribe: () => {
           // A user who is already signed in stays so while it loads again.
-          if (this.currentUserSubject.value === null) {
+          if (!this.hasUser()) {
             this.authStateSubject.next("loading");
           }
         },
-        next: ({ user }) => this.setAuth(user),
+        next: ({ user }) => {
+          if (this.jwtService.getToken() === token) {
+            this.setAuth(user);
+          } else if (!this.hasUser()) {
+            // Another tab has signed in or out since. Ask about its token.
+            throw new Error("The answer is about an old token.");
+          }
+        },
         error: (err: HttpErrorResponse) => {
-          // Keep the token after a temporary failure, so that a refresh signs
-          // the user back in. Keep a newer one that another tab has saved.
-          if (err.status === 401 && this.jwtService.getToken() === token) {
+          const refused = err.status >= 400 && err.status < 500;
+
+          // Keep the token after any other failure, to try it again later. Keep
+          // a newer one that another tab has saved.
+          if (refused && this.jwtService.getToken() === token) {
             this.purgeAuth();
           }
         },

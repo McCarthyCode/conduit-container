@@ -11,6 +11,8 @@ import {
 import { TestBed } from "@angular/core/testing";
 import { Router } from "@angular/router";
 import { AppModule } from "../../app.module";
+import { User } from "../models/user.model";
+import { UserService } from "../services/user.service";
 import { FULL_ERROR } from "./error.interceptor";
 
 // These use the interceptors as AppModule registers them, so a missing
@@ -72,11 +74,9 @@ describe("HTTP interceptors", () => {
     let onError: jasmine.Spy;
 
     beforeEach(() => {
-      const router = TestBed.inject(Router);
-      router.navigated = true;
-      navigate = spyOn(router, "navigate");
+      navigate = spyOn(TestBed.inject(Router), "navigate");
       onError = jasmine.createSpy("onError");
-      localStorage.setItem("jwtToken", "ann-token");
+      TestBed.inject(UserService).setAuth({ token: "ann-token" } as User);
       client.get("/tags").subscribe({ error: onError });
     });
 
@@ -108,14 +108,6 @@ describe("HTTP interceptors", () => {
       expect(onError).toHaveBeenCalledOnceWith(refused);
     });
 
-    it("leaves the page alone while the app starts", () => {
-      TestBed.inject(Router).navigated = false;
-      answer(refused);
-
-      expect(navigate).not.toHaveBeenCalled();
-      expect(onError).toHaveBeenCalledOnceWith(refused);
-    });
-
     it("ignores errors that aren't about the token", () => {
       const wrongPassword = { errors: { credentials: ["invalid"] } };
       answer(wrongPassword);
@@ -123,6 +115,53 @@ describe("HTTP interceptors", () => {
       expect(savedToken()).toBe("ann-token");
       expect(navigate).not.toHaveBeenCalled();
       expect(onError).toHaveBeenCalledOnceWith(wrongPassword);
+    });
+  });
+
+  describe("SessionInterceptor, before the user is known", () => {
+    const refused = { errors: { token: ["is invalid"] } };
+    const unauthorized = { status: 401, statusText: "Unauthorized" };
+    let navigate: jasmine.Spy;
+
+    beforeEach(() => {
+      navigate = spyOn(TestBed.inject(Router), "navigate");
+      localStorage.setItem("jwtToken", "ann-token");
+    });
+
+    function expectNothingChanged() {
+      expect(localStorage.getItem("jwtToken")).toBe("ann-token");
+      expect(navigate).not.toHaveBeenCalled();
+    }
+
+    it("asks again without a token that is refused, and keeps it", () => {
+      const onNext = jasmine.createSpy("onNext");
+      client.get("/tags", { params: { a: 1 } }).subscribe(onNext);
+      http.expectOne("/api/tags?a=1").flush(refused, unauthorized);
+
+      const again = http.expectOne("/api/tags?a=1");
+      expect(again.request.headers.has("Authorization")).toBeFalse();
+      again.flush({ tags: [] });
+      expect(onNext).toHaveBeenCalledOnceWith({ tags: [] });
+      expectNothingChanged();
+    });
+
+    it("passes on the error when the page needs a user", () => {
+      const onError = jasmine.createSpy("onError");
+      client.get("/articles/feed").subscribe({ error: onError });
+      http.expectOne("/api/articles/feed").flush(refused, unauthorized);
+      http.expectOne("/api/articles/feed").flush(refused, unauthorized);
+
+      expect(onError).toHaveBeenCalledOnceWith(refused);
+      expectNothingChanged();
+    });
+
+    it("leaves a refused user check to UserService", () => {
+      const userService = TestBed.inject(UserService);
+      userService.getCurrentUser().subscribe({ error: () => {} });
+      http.expectOne("/api/user").flush(refused, unauthorized);
+
+      expect(localStorage.getItem("jwtToken")).toBeNull();
+      expect(navigate).not.toHaveBeenCalled();
     });
   });
 
