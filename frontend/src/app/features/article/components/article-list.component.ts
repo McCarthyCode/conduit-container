@@ -7,6 +7,7 @@ import { NgClass, NgForOf, NgIf } from "@angular/common";
 import { LoadingState } from "../../../core/models/loading-state.model";
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import { Subscription } from "rxjs";
+import { RouterLink } from "@angular/router";
 
 @Component({
   selector: "app-article-list",
@@ -19,7 +20,14 @@ import { Subscription } from "rxjs";
       @for (article of results; track article.slug) {
         <app-article-preview [article]="article" />
       } @empty {
-        <div class="article-preview">No articles are here... yet.</div>
+        @if (query.type === "feed" && totalPages.length === 0) {
+          <div class="article-preview empty-feed-message">
+            Your feed is empty. Follow some people to see their articles here,
+            or read the <a routerLink="/">Global Feed</a>.
+          </div>
+        } @else {
+          <div class="article-preview">No articles are here... yet.</div>
+        }
       }
 
       <nav>
@@ -38,7 +46,7 @@ import { Subscription } from "rxjs";
       </nav>
     }
   `,
-  imports: [ArticlePreviewComponent, NgForOf, NgClass, NgIf],
+  imports: [ArticlePreviewComponent, NgForOf, NgClass, NgIf, RouterLink],
   styles: `
     .page-link {
       cursor: pointer;
