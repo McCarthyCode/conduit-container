@@ -7,6 +7,7 @@ import { FooterComponent } from "./core/layout/footer.component";
 import { HeaderComponent } from "./core/layout/header.component";
 import { JwtService } from "./core/services/jwt.service";
 import { UserService } from "./core/services/user.service";
+import { exposeDebugInterface } from "./core/debug/debug-interface";
 import { catchError, EMPTY } from "rxjs";
 import { HTTP_INTERCEPTORS, HttpClientModule } from "@angular/common/http";
 import { TokenInterceptor } from "./core/interceptors/token.interceptor";
@@ -32,6 +33,13 @@ export function initAuth(jwtService: JwtService, userService: UserService) {
     HttpClientModule,
   ],
   providers: [
+    // Before initAuth, so that it's there while the user loads.
+    {
+      provide: APP_INITIALIZER,
+      useFactory: exposeDebugInterface,
+      deps: [JwtService, UserService],
+      multi: true,
+    },
     {
       provide: APP_INITIALIZER,
       useFactory: initAuth,
