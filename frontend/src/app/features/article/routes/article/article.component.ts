@@ -9,10 +9,11 @@ import { UserService } from "../../../../core/services/user.service";
 import { ArticleMetaComponent } from "../../components/article-meta.component";
 import { AsyncPipe, NgClass, NgForOf, NgIf } from "@angular/common";
 import { MarkdownPipe } from "../../../../shared/pipes/markdown.pipe";
+import { loadErrorMessage } from "../../../../shared/load-error-message";
 import { ListErrorsComponent } from "../../../../shared/components/list-errors.component";
 import { ArticleCommentComponent } from "../../components/article-comment.component";
 import { catchError } from "rxjs/operators";
-import { combineLatest, throwError } from "rxjs";
+import { combineLatest, of } from "rxjs";
 import { Comment } from "../../models/comment.model";
 import { IfAuthenticatedDirective } from "../../../../shared/directives/if-authenticated.directive";
 import { DefaultAvatarDirective } from "../../../../shared/directives/default-avatar.directive";
@@ -46,8 +47,10 @@ import { FollowButtonComponent } from "../../../profile/components/follow-button
 })
 export default class ArticleComponent implements OnInit {
   article!: Article;
+  loadError: string | null = null;
   currentUser!: User | null;
   comments: Comment[] = [];
+  commentsFailed = false;
   canModify: boolean = false;
 
   commentControl = new FormControl<string>("", { nonNullable: true });
@@ -69,21 +72,24 @@ export default class ArticleComponent implements OnInit {
     const slug = this.route.snapshot.params["slug"];
     combineLatest([
       this.articleService.get(slug),
-      this.commentsService.getAll(slug),
+      // The article is still worth reading without its comments.
+      this.commentsService.getAll(slug).pipe(
+        catchError(() => {
+          this.commentsFailed = true;
+          return of([]);
+        }),
+      ),
       this.userService.currentUser,
     ])
-      .pipe(
-        catchError((err) => {
-          void this.router.navigate(["/"]);
-          return throwError(() => err);
-        }),
-        takeUntilDestroyed(this.destroyRef),
-      )
-      .subscribe(([article, comments, currentUser]) => {
-        this.article = article;
-        this.comments = comments;
-        this.currentUser = currentUser;
-        this.canModify = currentUser?.username === article.author.username;
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: ([article, comments, currentUser]) => {
+          this.article = article;
+          this.comments = comments;
+          this.currentUser = currentUser;
+          this.canModify = currentUser?.username === article.author.username;
+        },
+        error: (err) => (this.loadError = loadErrorMessage("article", err)),
       });
   }
 
