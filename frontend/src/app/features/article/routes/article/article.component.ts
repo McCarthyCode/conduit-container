@@ -136,8 +136,17 @@ export default class ArticleComponent implements OnInit {
     this.commentsService
       .delete(comment.id, this.article.slug)
       .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(() => {
-        this.comments = this.comments.filter((item) => item !== comment);
+      .subscribe({
+        next: () => {
+          this.comments = this.comments.filter((item) => item !== comment);
+          this.commentFormErrors = null;
+        },
+        error: (errors) => {
+          // After a double click, the second request fails with a 404.
+          if (this.comments.includes(comment)) {
+            this.commentFormErrors = errors;
+          }
+        },
       });
   }
 }
