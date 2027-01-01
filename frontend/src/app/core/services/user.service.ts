@@ -1,7 +1,15 @@
 import { Injectable } from "@angular/core";
-import { BehaviorSubject, defer, Observable, Subject, timer } from "rxjs";
+import {
+  BehaviorSubject,
+  defer,
+  Observable,
+  Subject,
+  throwError,
+  timer,
+} from "rxjs";
 import { JwtService } from "./jwt.service";
 import {
+  catchError,
   distinctUntilChanged,
   filter,
   map,
@@ -140,19 +148,25 @@ export class UserService {
           if (this.jwtService.getToken() === token) {
             this.setAuth(user);
           } else if (!this.hasUser()) {
-            // Another tab has signed in or out since. Ask about its token.
             throw new Error("The answer is about an old token.");
           }
         },
-        error: (err: HttpErrorResponse) => {
-          const refused = err.status >= 400 && err.status < 500;
+      }),
+      catchError((err: HttpErrorResponse) => {
+        if (this.jwtService.getToken() !== token) {
+          // Another tab has saved or dropped a token since, so ask again at
+          // once. That is usual when several tabs open together, because every
+          // answer brings a new token.
+          return this.authStateSubject.value === "loading"
+            ? this.getCurrentUser()
+            : throwError(() => err);
+        }
 
-          // Keep the token after any other failure, to try it again later. Keep
-          // a newer one that another tab has saved.
-          if (refused && this.jwtService.getToken() === token) {
-            this.purgeAuth();
-          }
-        },
+        // Keep the token after any other failure, to try it again later.
+        if (err.status >= 400 && err.status < 500) {
+          this.purgeAuth();
+        }
+        return throwError(() => err);
       }),
       // Separate, so that it also sees setAuth() fail on an answer without a user.
       tap({

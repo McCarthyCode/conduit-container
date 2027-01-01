@@ -97,6 +97,35 @@ describe("The app while it can't tell who is signed in", () => {
     expect(early.cancelled).toBeTrue();
   });
 
+  for (const [url, list] of [
+    ["/", "/api/articles"],
+    ["/?feed=following", "/api/articles/feed"],
+  ]) {
+    it(`sends a click on a favorite in the list of ${url}`, async () => {
+      await open(url);
+      http
+        .match((request) => request.url === list)
+        .filter((request) => !request.cancelled)
+        .forEach((request) =>
+          request.flush({ articles: [{ ...article }], articlesCount: 1 }),
+        );
+      fixture.detectChanges();
+      findAll("app-favorite-button button")[0].click();
+
+      retry({ user: ann });
+      const request = http.expectOne({
+        method: "POST",
+        url: "/api/articles/a-slug/favorite",
+      });
+      expect(request.cancelled).toBeFalse();
+      request.flush({ article: { ...article, favorited: true } });
+      fixture.detectChanges();
+
+      expect(findAll("app-favorite-button .btn-primary").length).toBe(1);
+      http.expectNone((request) => request.url === list);
+    });
+  }
+
   it("opens the sign-in page for Your Feed if the token is refused", async () => {
     await open("/?feed=following");
     const navigate = spyOn(router, "navigate");
@@ -111,7 +140,7 @@ describe("The app while it can't tell who is signed in", () => {
   ]) {
     it(`sends a click on ${text} once, when the user is known`, async () => {
       await open("/article/a-slug");
-      http.expectOne("/api/articles/a-slug").flush({ article });
+      http.expectOne("/api/articles/a-slug").flush({ article: { ...article } });
       http.expectOne("/api/articles/a-slug/comments").flush({ comments: [] });
       fixture.detectChanges();
 

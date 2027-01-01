@@ -294,16 +294,39 @@ describe("UserService", () => {
       expectSignedOut();
       expect(savedToken()).toBe(bob.token);
 
-      tick(2000);
       check().flush({ user: bob });
       expectSignedIn(bob);
     }));
+
+    it("isn't delayed by tabs that got a new token for the same user", () => {
+      for (const token of ["second", "third"]) {
+        const late = check();
+        localStorage.setItem("jwtToken", token);
+        late.flush({ user: ann });
+      }
+      check().flush({ user: ann });
+
+      expectSignedIn(ann);
+      expect(authStates).toEqual([
+        "unauthenticated",
+        "loading",
+        "authenticated",
+      ]);
+    });
+
+    it("asks at once when the token that was refused is an old one", () => {
+      const late = check();
+      localStorage.setItem("jwtToken", bob.token);
+      late.flush("", refused);
+      check().flush({ user: bob });
+
+      expectSignedIn(bob);
+    });
 
     it("doesn't sign in again after another tab has signed out", fakeAsync(() => {
       const late = check();
       localStorage.clear();
       late.flush({ user: ann });
-      tick(2000);
       check().flush("", refused);
 
       expectSignedOut();

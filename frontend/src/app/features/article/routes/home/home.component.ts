@@ -65,19 +65,19 @@ export default class HomeComponent implements OnInit {
     combineLatest([
       this.route.paramMap,
       this.route.queryParamMap,
-      // While connecting the state changes with every try. Don't reload then.
+      // While connecting, the user may still turn out to be signed in.
       this.userService.authState.pipe(
-        map((state) => (state === "loading" ? "unavailable" : state)),
+        map((state) => state === "unauthenticated"),
         distinctUntilChanged(),
       ),
       sameAddress,
     ])
       .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(([params, query, authState]) => {
+      .subscribe(([params, query, signedOut]) => {
         const tag = params.get("tag");
         const following = !tag && query.get("feed") === "following";
 
-        if (following && authState === "unauthenticated") {
+        if (following && signedOut) {
           // Replace the address, or Back would lead straight here again.
           void this.router.navigate(["/login"], { replaceUrl: true });
           return;
