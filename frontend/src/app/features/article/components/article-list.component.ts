@@ -7,7 +7,7 @@ import { NgClass, NgForOf, NgIf } from "@angular/common";
 import { LoadingState } from "../../../core/models/loading-state.model";
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import { Subscription } from "rxjs";
-import { RouterLink } from "@angular/router";
+import { ActivatedRoute, Router, RouterLink } from "@angular/router";
 
 @Component({
   selector: "app-article-list",
@@ -37,9 +37,19 @@ import { RouterLink } from "@angular/router";
               class="page-item"
               [ngClass]="{ active: pageNumber === currentPage }"
             >
-              <button class="page-link" (click)="setPageTo(pageNumber)">
-                {{ pageNumber }}
-              </button>
+              @if (query.page) {
+                <a
+                  class="page-link"
+                  [routerLink]="[]"
+                  [queryParams]="pageParams(pageNumber)"
+                  queryParamsHandling="merge"
+                  >{{ pageNumber }}</a
+                >
+              } @else {
+                <button class="page-link" (click)="setPageTo(pageNumber)">
+                  {{ pageNumber }}
+                </button>
+              }
             </li>
           }
         </ul>
@@ -69,12 +79,21 @@ export class ArticleListComponent {
   set config(config: ArticleListConfig) {
     if (config) {
       this.query = config;
-      this.currentPage = 1;
+      this.currentPage = config.page ?? 1;
       this.runQuery();
     }
   }
 
-  constructor(private articlesService: ArticlesService) {}
+  constructor(
+    private articlesService: ArticlesService,
+    private readonly route: ActivatedRoute,
+    private readonly router: Router,
+  ) {}
+
+  /** The first page has no number in the address. */
+  pageParams(pageNumber: number) {
+    return { page: pageNumber > 1 ? pageNumber : null };
+  }
 
   setPageTo(pageNumber: number) {
     this.currentPage = pageNumber;
@@ -97,12 +116,25 @@ export class ArticleListComponent {
       .query(this.query)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((data) => {
+        const lastPage = Math.ceil(data.articlesCount / this.limit);
+
+        if (this.query.page && lastPage && this.query.page > lastPage) {
+          // Open the last page. Replace the address, or Back would lead here.
+          void this.router.navigate([], {
+            relativeTo: this.route,
+            queryParams: this.pageParams(lastPage),
+            queryParamsHandling: "merge",
+            replaceUrl: true,
+          });
+          return;
+        }
+
         this.loading = LoadingState.LOADED;
         this.results = data.articles;
 
         // Used from http://www.jstips.co/en/create-range-0...n-easily-using-one-line/
         this.totalPages = Array.from(
-          new Array(Math.ceil(data.articlesCount / this.limit)),
+          new Array(lastPage),
           (val, index) => index + 1,
         );
       });

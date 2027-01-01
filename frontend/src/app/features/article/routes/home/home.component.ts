@@ -50,20 +50,22 @@ export default class HomeComponent implements OnInit {
 
   ngOnInit(): void {
     // The router skips a link to the address that is already open. Following
-    // one still has to clear the tag and go back to the first page.
+    // one still has to reload the list.
     const sameAddress = this.router.events.pipe(
       filter((event) => event instanceof NavigationSkipped),
       startWith(null),
     );
 
     combineLatest([
+      this.route.paramMap,
       this.route.queryParamMap,
       this.userService.isAuthenticated.pipe(distinctUntilChanged()),
       sameAddress,
     ])
       .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(([params, isAuthenticated]) => {
-        const following = params.get("feed") === "following";
+      .subscribe(([params, query, isAuthenticated]) => {
+        const tag = params.get("tag");
+        const following = !tag && query.get("feed") === "following";
 
         if (following && !isAuthenticated) {
           // Replace the address, or Back would lead straight here again.
@@ -71,13 +73,18 @@ export default class HomeComponent implements OnInit {
           return;
         }
 
-        this.listConfig = { type: following ? "feed" : "all", filters: {} };
+        this.listConfig = {
+          type: following ? "feed" : "all",
+          page: pageNumber(query.get("page")),
+          filters: tag ? { tag } : {},
+        };
       });
   }
+}
 
-  /** Tags have no address of their own, so they filter the Global Feed at /. */
-  async filterByTag(tag: string): Promise<void> {
-    await this.router.navigate(["/"]);
-    this.listConfig = { type: "all", filters: { tag } };
-  }
+/** Anything that isn't a page number opens the first page. */
+function pageNumber(value: string | null): number {
+  const page = /^\d+$/.test(value ?? "") ? Number(value) : 1;
+
+  return page > 0 && Number.isSafeInteger(page) ? page : 1;
 }

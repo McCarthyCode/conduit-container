@@ -49,7 +49,7 @@
 
           <div class="tag-list">
             @for (tag of tags; track tag) {
-              <a class="tag-default tag-pill" (click)="filterByTag(tag)">
+              <a class="tag-default tag-pill" [routerLink]="['/tag', tag]">
                 {{ tag }}
               </a>
             }

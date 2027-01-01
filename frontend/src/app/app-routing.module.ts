@@ -20,6 +20,11 @@ const routes: Routes = [
       import("./features/article/routes/home/home.component"),
   },
   {
+    path: "tag/:tag",
+    loadComponent: () =>
+      import("./features/article/routes/home/home.component"),
+  },
+  {
     path: "login",
     loadComponent: () => import("./core/auth/auth.component"),
     canActivate: [
