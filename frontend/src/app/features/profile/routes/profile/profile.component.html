@@ -59,4 +59,12 @@
       </div>
     </div>
   </div>
+} @else if (loadError) {
+  <div class="profile-page">
+    <div class="container page">
+      <ul class="error-messages">
+        <li>{{ loadError }}</li>
+      </ul>
+    </div>
+  </div>
 }

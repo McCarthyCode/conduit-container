@@ -1,19 +1,19 @@
 import { Component, DestroyRef, inject, OnInit } from "@angular/core";
 import {
   ActivatedRoute,
-  Router,
   RouterLink,
   RouterLinkActive,
   RouterOutlet,
 } from "@angular/router";
 import { catchError, switchMap } from "rxjs/operators";
-import { combineLatest, of, throwError } from "rxjs";
+import { combineLatest, EMPTY } from "rxjs";
 import { UserService } from "../../../../core/services/user.service";
 import { Profile } from "../../models/profile.model";
 import { ProfileService } from "../../services/profile.service";
 import { AsyncPipe, NgIf } from "@angular/common";
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import { FollowButtonComponent } from "../../components/follow-button.component";
+import { loadErrorMessage } from "../../../../shared/load-error-message";
 import { DefaultAvatarDirective } from "../../../../shared/directives/default-avatar.directive";
 
 @Component({
@@ -32,27 +32,35 @@ import { DefaultAvatarDirective } from "../../../../shared/directives/default-av
   standalone: true,
 })
 export class ProfileComponent implements OnInit {
-  profile!: Profile;
+  profile: Profile | null = null;
+  loadError: string | null = null;
   isUser: boolean = false;
   destroyRef = inject(DestroyRef);
 
   constructor(
     private readonly route: ActivatedRoute,
-    private readonly router: Router,
     private readonly userService: UserService,
     private readonly profileService: ProfileService,
   ) {}
 
   ngOnInit() {
-    this.profileService
-      .get(this.route.snapshot.params["username"])
+    // The router keeps this component when the header's profile link is clicked
+    // on another profile, so load again whenever the username changes.
+    this.route.params
       .pipe(
-        catchError((error) => {
-          void this.router.navigate(["/"]);
-          return throwError(() => error);
-        }),
-        switchMap((profile) => {
-          return combineLatest([of(profile), this.userService.currentUser]);
+        switchMap(({ username }) => {
+          this.profile = null;
+          this.loadError = null;
+
+          return combineLatest([
+            this.profileService.get(username),
+            this.userService.currentUser,
+          ]).pipe(
+            catchError((err) => {
+              this.loadError = loadErrorMessage("profile", err);
+              return EMPTY;
+            }),
+          );
         }),
         takeUntilDestroyed(this.destroyRef),
       )
