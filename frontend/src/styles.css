@@ -41,3 +41,17 @@
 .article-page .article-content ul.tag-list {
   padding-left: 0;
 }
+
+/* A button that looks like a link within a sentence. */
+.link-button {
+  padding: 0;
+  color: var(--brand);
+  background: none;
+  border: 0;
+}
+
+.link-button:focus,
+.link-button:hover {
+  color: var(--brand-dark);
+  text-decoration: underline;
+}

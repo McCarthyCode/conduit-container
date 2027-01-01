@@ -126,7 +126,11 @@
           </div>
 
           <div *ifAuthenticated="false">
-            <a [routerLink]="['/login']">Sign in</a> or
+            <!-- The page may have only one link to /login: the header's. -->
+            <button type="button" class="link-button" routerLink="/login">
+              Sign in
+            </button>
+            or
             <a [routerLink]="['/register']">sign up</a> to add comments on this
             article.
           </div>
