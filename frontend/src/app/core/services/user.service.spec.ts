@@ -22,6 +22,7 @@ describe("UserService", () => {
   let http: HttpTestingController;
   let currentUser: User | null;
   let isAuthenticated: boolean;
+  let authStates: string[];
 
   const savedToken = () => localStorage.getItem("jwtToken");
 
@@ -38,6 +39,8 @@ describe("UserService", () => {
     http = TestBed.inject(HttpTestingController);
     service.currentUser.subscribe((user) => (currentUser = user));
     service.isAuthenticated.subscribe((value) => (isAuthenticated = value));
+    authStates = [];
+    service.authState.subscribe((state) => authStates.push(state));
   });
 
   afterEach(() => {
@@ -139,6 +142,61 @@ describe("UserService", () => {
       .flush({ errors: {} }, { status: 401, statusText: "Unauthorized" });
 
     expect(savedToken()).toBe("newer-token");
+  });
+
+  describe("authState", () => {
+    const load = () => {
+      service.getCurrentUser().subscribe({ error: () => {} });
+      return http.expectOne("/user");
+    };
+
+    it("goes from loading to authenticated, and back on a sign-out", () => {
+      spyOn(TestBed.inject(Router), "navigate");
+      load().flush({ user: ann });
+      service.logout();
+
+      expect(authStates).toEqual([
+        "unauthenticated",
+        "loading",
+        "authenticated",
+        "unauthenticated",
+      ]);
+    });
+
+    it("goes back to unauthenticated on a 401", () => {
+      localStorage.setItem("jwtToken", ann.token);
+      load().flush("", { status: 401, statusText: "Unauthorized" });
+
+      expect(authStates).toEqual([
+        "unauthenticated",
+        "loading",
+        "unauthenticated",
+      ]);
+    });
+
+    it("is unavailable when the API doesn't say who the user is", () => {
+      load().flush("", { status: 502, statusText: "Bad Gateway" });
+      load().error(new ProgressEvent("error"));
+      load().flush(null);
+
+      expect(authStates).toEqual([
+        "unauthenticated",
+        "loading",
+        "unavailable",
+        "loading",
+        "unavailable",
+        "loading",
+        "unavailable",
+      ]);
+    });
+
+    it("stays authenticated when a signed-in user loads again", () => {
+      service.setAuth(ann);
+      load().flush("", { status: 502, statusText: "Bad Gateway" });
+      load().flush({ user: ann });
+
+      expect(authStates).toEqual(["unauthenticated", "authenticated"]);
+    });
   });
 
   it("publishes the updated user and saves the new token", () => {

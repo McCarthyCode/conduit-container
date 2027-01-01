@@ -7,6 +7,7 @@ import {
   HttpContext,
   HttpErrorResponse,
 } from "@angular/common/http";
+import { AuthState } from "../models/auth-state.model";
 import { User } from "../models/user.model";
 import { FULL_ERROR } from "../interceptors/error.interceptor";
 import { Router } from "@angular/router";
@@ -19,6 +20,11 @@ export class UserService {
     .pipe(distinctUntilChanged());
 
   public isAuthenticated = this.currentUser.pipe(map((user) => !!user));
+
+  private authStateSubject = new BehaviorSubject<AuthState>("unauthenticated");
+  public authState = this.authStateSubject
+    .asObservable()
+    .pipe(distinctUntilChanged());
 
   constructor(
     private readonly http: HttpClient,
@@ -59,12 +65,26 @@ export class UserService {
 
     return this.http.get<{ user: User }>("/user", { context }).pipe(
       tap({
+        subscribe: () => {
+          // A user who is already signed in stays so while it loads again.
+          if (this.currentUserSubject.value === null) {
+            this.authStateSubject.next("loading");
+          }
+        },
         next: ({ user }) => this.setAuth(user),
         error: (err: HttpErrorResponse) => {
           // Keep the token after a temporary failure, so that a refresh signs
           // the user back in. Keep a newer one that another tab has saved.
           if (err.status === 401 && this.jwtService.getToken() === token) {
             this.purgeAuth();
+          }
+        },
+      }),
+      // Separate, so that it also sees setAuth() fail on an answer without a user.
+      tap({
+        error: () => {
+          if (this.authStateSubject.value === "loading") {
+            this.authStateSubject.next("unavailable");
           }
         },
       }),
@@ -82,10 +102,12 @@ export class UserService {
   setAuth(user: User): void {
     this.jwtService.saveToken(user.token);
     this.currentUserSubject.next(user);
+    this.authStateSubject.next("authenticated");
   }
 
   purgeAuth(): void {
     this.jwtService.destroyToken();
     this.currentUserSubject.next(null);
+    this.authStateSubject.next("unauthenticated");
   }
 }
