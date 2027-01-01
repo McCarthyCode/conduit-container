@@ -6,6 +6,7 @@ import {
 import {
   HttpClientTestingModule,
   HttpTestingController,
+  TestRequest,
 } from "@angular/common/http/testing";
 import { TestBed } from "@angular/core/testing";
 import { Router } from "@angular/router";
@@ -139,7 +140,7 @@ describe("HTTP interceptors", () => {
       return error;
     }
 
-    it("passes on only the response body", () => {
+    it("passes on only the errors from the API", () => {
       expect(failedRequest()).toEqual(body);
     });
 
@@ -149,6 +150,57 @@ describe("HTTP interceptors", () => {
       expect(error).toBeInstanceOf(HttpErrorResponse);
       expect((error as HttpErrorResponse).status).toBe(422);
       expect((error as HttpErrorResponse).error).toEqual(body);
+    });
+
+    describe("without errors from the API", () => {
+      function shown(fail: (req: TestRequest) => void): string {
+        let shown = "";
+        client.get("/user").subscribe({
+          error: (err) => (shown = Object.values(err?.errors ?? {}).join()),
+        });
+        fail(http.expectOne("/api/user"));
+        return shown;
+      }
+
+      const answer = (status: number, body: string | object | null) =>
+        shown((req) => req.flush(body, { status, statusText: "Error" }));
+
+      it("says so when the server can't be reached", () => {
+        const offline = shown((req) => req.error(new ProgressEvent("error")));
+
+        expect(offline).toContain("Unable to connect");
+      });
+
+      for (const status of [502, 503, 504]) {
+        it(`says the same when a proxy answers ${status}`, () => {
+          expect(answer(status, "<html></html>")).toContain(
+            "Unable to connect",
+          );
+        });
+      }
+
+      for (const body of ["<h1>Server Error (500)</h1>", {}, null]) {
+        it(`has a general message for ${JSON.stringify(body)}`, () => {
+          expect(answer(500, body)).toContain("Something went wrong");
+        });
+      }
+
+      it("keeps the API's own errors, whatever the status", () => {
+        expect(answer(503, { errors: { server: ["is busy"] } })).toBe(
+          "is busy",
+        );
+      });
+
+      it("passes on the whole error to a request that sets FULL_ERROR", () => {
+        const context = new HttpContext().set(FULL_ERROR, true);
+        const onError = jasmine.createSpy("onError");
+        client.get("/user", { context }).subscribe({ error: onError });
+        http.expectOne("/api/user").error(new ProgressEvent("error"));
+
+        const [error] = onError.calls.mostRecent().args;
+        expect(error).toBeInstanceOf(HttpErrorResponse);
+        expect(error.status).toBe(0);
+      });
     });
   });
 });
