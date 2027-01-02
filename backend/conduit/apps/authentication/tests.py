@@ -544,3 +544,25 @@ class UserModelTests(AuthenticationTestCase):
             'makemigrations', 'authentication', 'profiles',
             check=True, dry_run=True, verbosity=0
         )
+
+
+class ConcurrentUserUpdateTests(AuthenticationTestCase):
+    def test_stale_settings_update_preserves_changed_password(self):
+        from .serializers import UserSerializer
+
+        user = User.objects.create_user('ann', 'ann@example.com', self.password)
+        stale = User.objects.get(pk=user.pk)
+        current = User.objects.get(pk=user.pk)
+        current.set_password('new-password')
+        current.kept_session = 'new-session'
+        current.save()
+
+        serializer = UserSerializer(stale, data={'bio': 'Updated'}, partial=True)
+        self.assertTrue(serializer.is_valid(), serializer.errors)
+        serializer.save()
+
+        current.refresh_from_db()
+        self.assertTrue(current.check_password('new-password'))
+        self.assertFalse(current.check_password(self.password))
+        self.assertEqual(current.kept_session, 'new-session')
+        self.assertEqual(current.profile.bio, 'Updated')
