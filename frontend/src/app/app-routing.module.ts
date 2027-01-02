@@ -4,11 +4,14 @@ import { UserService } from "./core/services/user.service";
 import { map } from "rxjs/operators";
 import { ProfileComponent } from "./features/profile/routes/profile/profile.component";
 
-/** Opens the sign-in page instead, rather than leaving the page blank. */
+/**
+ * Opens the sign-in page instead, rather than leaving the page blank. Waits
+ * while the app is connecting, because the user may turn out to be signed in.
+ */
 const requireSignIn = () => {
   const signInPage = inject(Router).createUrlTree(["/login"]);
 
-  return inject(UserService).isAuthenticated.pipe(
+  return inject(UserService).confirmedAuth.pipe(
     map((isAuth) => isAuth || signInPage),
   );
 };

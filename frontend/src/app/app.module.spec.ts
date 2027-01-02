@@ -3,7 +3,12 @@ import {
   HttpTestingController,
 } from "@angular/common/http/testing";
 import { ApplicationInitStatus } from "@angular/core";
-import { TestBed } from "@angular/core/testing";
+import {
+  fakeAsync,
+  flushMicrotasks,
+  TestBed,
+  tick,
+} from "@angular/core/testing";
 import { firstValueFrom } from "rxjs";
 import { AppModule } from "./app.module";
 import { UserService } from "./core/services/user.service";
@@ -44,6 +49,20 @@ describe("Sign-in at startup", () => {
     await expectAsync(started()).toBeResolved();
     expect(await isAuthenticated()).toBeTrue();
   });
+
+  it("starts when the answer takes too long, and still uses it", fakeAsync(() => {
+    const req = start("saved").expectOne("/api/user");
+    const status = TestBed.inject(ApplicationInitStatus);
+
+    tick(2999);
+    expect(status.done).toBeFalse();
+    tick(1);
+    expect(status.done).toBeTrue();
+
+    req.flush({ user });
+    flushMicrotasks();
+    expect(TestBed.inject(UserService).hasUser()).toBeTrue();
+  }));
 
   it("still starts when loading the user fails", async () => {
     start("saved")

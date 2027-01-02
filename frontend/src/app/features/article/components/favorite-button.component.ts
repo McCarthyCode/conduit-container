@@ -7,7 +7,7 @@ import {
   Output,
 } from "@angular/core";
 import { Router } from "@angular/router";
-import { EMPTY, switchMap } from "rxjs";
+import { EMPTY, switchMap, take } from "rxjs";
 import { NgClass } from "@angular/common";
 import { ArticlesService } from "../services/articles.service";
 import { UserService } from "../../../core/services/user.service";
@@ -46,12 +46,18 @@ export class FavoriteButtonComponent {
   ) {}
 
   toggleFavorite(): void {
+    // While connecting, the first click waits for the answer.
+    if (this.isSubmitting) {
+      return;
+    }
     this.isSubmitting = true;
 
-    this.userService.isAuthenticated
+    this.userService.confirmedAuth
       .pipe(
+        take(1),
         switchMap((authenticated) => {
           if (!authenticated) {
+            this.isSubmitting = false;
             void this.router.navigate(["/register"]);
             return EMPTY;
           }

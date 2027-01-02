@@ -6,7 +6,8 @@ import { ArticlePreviewComponent } from "./article-preview.component";
 import { NgClass, NgForOf, NgIf } from "@angular/common";
 import { LoadingState } from "../../../core/models/loading-state.model";
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
-import { Subscription } from "rxjs";
+import { filter, skip, Subscription } from "rxjs";
+import { UserService } from "../../../core/services/user.service";
 import { ActivatedRoute, Router, RouterLink } from "@angular/router";
 
 @Component({
@@ -88,7 +89,22 @@ export class ArticleListComponent {
     private articlesService: ArticlesService,
     private readonly route: ActivatedRoute,
     private readonly router: Router,
-  ) {}
+    userService: UserService,
+  ) {
+    // Once the app has connected, try again if the list couldn't be loaded. One
+    // that is there stays, because it was loaded with the user's token.
+    userService.isConnecting
+      .pipe(
+        skip(1),
+        filter((connecting) => !connecting && userService.hasUser()),
+        takeUntilDestroyed(),
+      )
+      .subscribe(() => {
+        if (this.loading === LoadingState.LOADING) {
+          this.runQuery();
+        }
+      });
+  }
 
   /** The first page has no number in the address. */
   pageParams(pageNumber: number) {

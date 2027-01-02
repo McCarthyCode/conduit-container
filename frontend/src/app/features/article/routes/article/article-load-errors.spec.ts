@@ -7,6 +7,8 @@ import { NavigationEnd, Router } from "@angular/router";
 import { RouterTestingHarness } from "@angular/router/testing";
 import { filter, firstValueFrom } from "rxjs";
 import { AppModule } from "../../../../app.module";
+import { User } from "../../../../core/models/user.model";
+import { UserService } from "../../../../core/services/user.service";
 
 describe("Article page load errors", () => {
   const article = {
@@ -96,6 +98,7 @@ describe("Article page load errors", () => {
           filter((event) => event instanceof NavigationEnd),
         ),
       );
+      TestBed.inject(UserService).setAuth({ token: "a-token" } as User);
       request().flush({ errors: { token: ["is invalid"] } }, failure(401));
       await navigated;
 
