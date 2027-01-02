@@ -2,15 +2,6 @@
   "tests": 140,
   "knownFailures": [
     {
-      "test": "null-fields.spec.ts › Null/Empty Image and Bio Handling › setting image should display custom avatar on profile page",
-      "issue": 95
-    },
-    {
-      "test": "settings.spec.ts › Settings - Profile Updates › should display updated image on profile page",
-      "issue": 95,
-      "unreliable": "Passes only if it finds the picture's address before the app swaps in the default avatar. The picture is on the internet, so it can't be loaded here."
-    },
-    {
       "test": "user-fetch-errors.spec.ts › User Fetch Errors on App Initialization - 4XX (should logout) › should handle 400 Bad Request on /api/user",
       "issue": 93,
       "unreliable": "Fails unless the API refuses the test's made-up token on another request first, which signs the user out as the test expects."
