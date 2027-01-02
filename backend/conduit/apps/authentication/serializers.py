@@ -83,6 +83,12 @@ class UserSerializer(UserModelSerializer):
 
     @transaction.atomic
     def update(self, instance, validated_data):
+        # The instance was read during authentication, before this transaction.
+        # Reload under a lock so a concurrent password change cannot be overwritten
+        # by saving an older copy of the user row.
+        session_id = instance.session_id
+        instance = User.objects.select_for_update().get(pk=instance.pk)
+        instance.session_id = session_id
         profile_data = validated_data.pop('profile', {})
 
         # Stored as a hash, so the parent can't save it like other fields.
